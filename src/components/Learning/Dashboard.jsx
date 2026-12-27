@@ -10,6 +10,7 @@ import { getTodayPOTD, BADGES, getWeekKey } from '../../context/AppContext';
 import { todayStr, msUntilNextLocalMidnight } from '../../../shared/dates.js';
 import { buildDailyMission } from '../../../shared/mission.js';
 import { getDueRevisions } from '../../../shared/revision.js';
+import { computeReadinessScore } from '../../../shared/readiness.js';
 
 const QUOTES = [
   { text: "An algorithm must be seen to be believed.", author: "Donald Knuth" },
@@ -169,6 +170,24 @@ export default function Dashboard() {
   const progressPercent = curriculum.length ? ((completedCount / curriculum.length) * 100).toFixed(1) : 0;
   const dayStreak = appState.dayStreak || 1;
   const problemsSolved = Object.values(appState.patternProgress || {}).reduce((t, p) => t + (p.done?.length || 0), 0);
+  const solvedIdsForReadiness = useMemo(
+    () => Array.from(new Set([
+      ...Object.keys(appState.solveTimes || {}),
+      ...Object.values(appState.potdSolved || {}),
+    ])),
+    [appState.solveTimes, appState.potdSolved]
+  );
+  const readiness = useMemo(
+    () => computeReadinessScore({
+      solvedIds: solvedIdsForReadiness,
+      hintsUsed: appState.hintsUsed,
+      completedLessonsCount: completedCount,
+      totalLessonsCount: curriculum.length,
+      patternSolvedCount: problemsSolved,
+      mockRoundsCompleted: appState.mockRoundsCompleted || 0,
+    }),
+    [solvedIdsForReadiness, appState.hintsUsed, completedCount, problemsSolved, appState.mockRoundsCompleted]
+  );
   const countdownLabel = interviewDaysLeft === null ? null : interviewDaysLeft === 0 ? '🎯 Interview Day!' : `⏳ ${interviewDaysLeft} days left`;
   const modulesPerDayNeeded = interviewDaysLeft && interviewDaysLeft > 0 ? Math.ceil((curriculum.length - completedCount) / interviewDaysLeft) : null;
   const earnedBadges = BADGES.filter(b => (appState.earnedBadges || []).includes(b.id));
@@ -568,20 +587,44 @@ export default function Dashboard() {
             <small>Watch O(N²) choke at N = 10⁵ and race optimal Big-O solutions live.</small>
             <span className="arcade-link">Start race →</span>
           </button>
-          <button type="button" className="arcade-card arcade-card--purple" onClick={() => navigate('/ai')}>
-            <span className="arcade-kicker">UPGRADED • GROQ AI</span>
-            <strong>Intuition &amp; Surgical Diff</strong>
-            <small>2 AM no-code hints, Socratic coaching, and minimal bug diffs.</small>
-            <span className="arcade-link">Open AI Tutor →</span>
+          <button type="button" className="arcade-card arcade-card--emerald" onClick={() => navigate('/step-through')}>
+            <span className="arcade-kicker">PREDICT MODE</span>
+            <strong>Step-Through Traces</strong>
+            <small>Predict the next pointer move, window sum, or recursion return frame-by-frame.</small>
+            <span className="arcade-link">Try traces →</span>
           </button>
-          <button type="button" className="arcade-card arcade-card--emerald" onClick={() => setShowProofCard(true)}>
-            <span className="arcade-kicker">VERIFIED STATS</span>
-            <strong>Placement Proof Card</strong>
-            <small>Generate a shareable snapshot of your real modules, solved count &amp; streak.</small>
-            <span className="arcade-link">Generate card →</span>
+          <button type="button" className="arcade-card arcade-card--purple" onClick={() => navigate('/mock-round')}>
+            <span className="arcade-kicker">TIMED + EXPLAIN</span>
+            <strong>Mock Interview Round</strong>
+            <small>Beat the clock, then explain your approach with rubric &amp; optional AI review.</small>
+            <span className="arcade-link">Start round →</span>
           </button>
         </div>
       )}
+
+      {/* ── Honest Readiness Score (Strictly Unassisted Practice) ── */}
+      <div className="card readiness-card">
+        <div className="readiness-top">
+          <div>
+            <span className="proof-eyebrow">SELF-TESTED READINESS SCORE • TRANSPARENT FORMULA</span>
+            <h3>{readiness.score}<span>/100</span> · {readiness.band}</h3>
+            <small>
+              Built strictly from your real recorded practice — <strong>{readiness.unassistedCount}</strong> unassisted solve(s) with 0 hints used
+              {readiness.assistedCount > 0 ? ` (${readiness.assistedCount} with hints excluded from no-hint credit)` : ''}.
+              Not a placement guarantee.
+            </small>
+          </div>
+          <div className="readiness-pills">
+            <span>Unassisted: <strong>{readiness.breakdown.unassistedPoints}/50</strong></span>
+            <span>Curriculum: <strong>{readiness.breakdown.curriculumPoints}/25</strong></span>
+            <span>Patterns: <strong>{readiness.breakdown.patternPoints}/15</strong></span>
+            <span>Mocks: <strong>{readiness.breakdown.mockPoints}/10</strong></span>
+          </div>
+        </div>
+        <div className="mission-bar" style={{ width: '100%' }}>
+          <div className="mission-bar-fill" style={{ width: `${readiness.score}%` }} />
+        </div>
+      </div>
 
       {/* ── Daily Problem of the Day ── */}
       <div className="card" style={{

@@ -1597,3 +1597,136 @@ button.hero-viz-col {
 @media (max-width: 640px) {
   .rev-form-grid { grid-template-columns: 1fr; }
 }
+
+/* ══ PHASE 3: Predict Stepper, Break My Code, Ghost Race, Brute→Best Ladders, Sprint Planner, Mock Round, Readiness & Leaderboard ══ */
+.predict-page, .mock-page, .planner-page {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.predict-stage, .mock-card { padding: 24px; border-radius: 20px; display: flex; flex-direction: column; gap: 18px; }
+.predict-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.predict-head h2 { margin: 0 0 4px; font-size: 1.22rem; }
+.predict-head small { color: var(--text-secondary); font-size: 0.84rem; }
+.predict-array-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 10px; }
+.predict-cell {
+  padding: 14px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: var(--transition);
+}
+.predict-cell.is-active {
+  border-color: rgba(224, 154, 60, 0.55);
+  background: rgba(224, 154, 60, 0.14);
+}
+.predict-cell.is-ptr { box-shadow: 0 0 0 1px rgba(224, 154, 60, 0.35); }
+.predict-idx { font-family: var(--font-code); font-size: 0.66rem; color: var(--text-muted); }
+.predict-cell strong { font-size: 1.35rem; font-weight: 800; }
+.predict-ptr { font-family: var(--font-code); font-size: 0.68rem; font-weight: 800; color: var(--accent-brand); min-height: 14px; }
+.predict-stack { display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+.predict-frame {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  font-size: 0.9rem;
+}
+.predict-frame.is-top { border-color: var(--accent-cyan); background: rgba(91, 200, 212, 0.12); }
+.predict-frame span { font-family: var(--font-code); font-size: 0.62rem; font-weight: 800; color: var(--accent-cyan); }
+.predict-note { padding: 12px 14px; border-radius: 10px; background: var(--bg-input); border: 1px solid var(--border-glass); font-size: 0.88rem; }
+.predict-quiz { padding: 16px; border-radius: 14px; border: 1px solid rgba(91, 200, 212, 0.35); background: rgba(91, 200, 212, 0.06); display: flex; flex-direction: column; gap: 12px; }
+.predict-quiz h3 { margin: 0; font-size: 1.04rem; }
+.predict-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Ghost Race Bar (Arena) */
+.ghost-bar {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-glass);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ghost-bar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; }
+.ghost-status { font-family: var(--font-code); font-size: 0.7rem; color: var(--text-muted); font-weight: 700; }
+.ghost-status.is-ahead { color: var(--accent-emerald); }
+.ghost-status.is-behind { color: var(--accent-rose); }
+.ghost-track { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.ghost-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+.ghost-fill.is-ahead { background: linear-gradient(90deg, var(--accent-emerald), var(--accent-cyan)); }
+.ghost-fill.is-behind { background: var(--accent-rose); }
+
+/* Break My Code Panel (Arena) */
+.break-box { border-color: rgba(224, 92, 92, 0.32); background: rgba(224, 92, 92, 0.04); }
+.break-box-body { padding: 10px 12px 12px; border-top: 1px solid rgba(224, 92, 92, 0.18); display: flex; flex-direction: column; gap: 10px; }
+.break-note { margin: 0; font-size: 0.72rem; color: var(--text-muted); }
+.break-cases { display: flex; flex-direction: column; gap: 7px; }
+.break-case-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 9px; background: var(--bg-input); border: 1px solid var(--border-glass); }
+.break-case-row strong { display: block; font-size: 0.8rem; }
+.break-case-row small { display: block; font-size: 0.7rem; color: var(--text-muted); }
+.break-result { padding: 10px 12px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--border-color); font-size: 0.8rem; max-height: 220px; overflow-y: auto; }
+
+/* Brute → Best Ladders */
+.ladder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.ladder-card { padding: 16px; border-radius: 14px; background: var(--bg-input); border: 1px solid var(--border-glass); display: flex; flex-direction: column; gap: 10px; }
+.ladder-steps { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.ladder-step { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-card); opacity: 0.6; }
+.ladder-step.is-open { opacity: 1; border-color: rgba(77, 187, 138, 0.36); }
+.ladder-step-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem; font-weight: 700; margin-bottom: 3px; }
+.ladder-step-top code { color: var(--accent-brand); }
+.ladder-step p { margin: 0; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.45; }
+
+/* Sprint Planner */
+.sprint-controls { padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.sprint-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: end; }
+.sprint-field { display: flex; flex-direction: column; gap: 6px; }
+.sprint-field label { font-size: 0.78rem; color: var(--text-secondary); font-weight: 600; }
+.sprint-companies { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-glass); }
+.sprint-priority { font-size: 0.82rem; color: var(--accent-brand); }
+.sprint-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.sprint-stats .card { padding: 16px; text-align: center; }
+.sprint-stats strong { display: block; font-size: 1.6rem; font-weight: 800; color: var(--accent-brand); }
+.sprint-stats span { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.sprint-warning { padding: 14px 18px; border: 1px solid rgba(232, 184, 75, 0.45); background: rgba(232, 184, 75, 0.08); font-size: 0.86rem; }
+.sprint-day { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.sprint-day.is-today { border-color: rgba(224, 154, 60, 0.5); }
+.sprint-day-head { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.sprint-day-head span { font-family: var(--font-code); font-size: 0.74rem; color: var(--accent-brand); }
+.sprint-day-mods { display: flex; flex-wrap: wrap; gap: 8px; }
+.sprint-mod-chip { padding: 5px 11px; border-radius: 999px; background: var(--bg-input); border: 1px solid var(--border-glass); font-size: 0.78rem; }
+
+/* Timed Mock Round */
+.mock-config-row { display: flex; gap: 24px; flex-wrap: wrap; }
+.mock-config-row > div { display: flex; flex-direction: column; gap: 8px; }
+.mock-rubric { display: flex; flex-direction: column; gap: 8px; }
+.mock-rubric-item { display: flex; align-items: center; gap: 10px; font-size: 0.86rem; color: var(--text-secondary); cursor: pointer; }
+.mock-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.mock-feedback { padding: 14px 16px; border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border-color); font-size: 0.86rem; }
+
+/* Honest Readiness Card & Leaderboard */
+.readiness-card { padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(77, 187, 138, 0.3); }
+.readiness-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.readiness-top h3 { margin: 4px 0; font-size: 1.4rem; font-weight: 800; }
+.readiness-top h3 span { color: var(--text-muted); font-size: 1rem; font-weight: 600; }
+.readiness-top small { display: block; font-size: 0.78rem; color: var(--text-secondary); max-width: 560px; line-height: 1.45; }
+.readiness-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.readiness-pills span { padding: 4px 10px; border-radius: 999px; background: var(--bg-input); border: 1px solid var(--border-glass); font-size: 0.72rem; color: var(--text-secondary); }
+.readiness-pills strong { color: var(--text-primary); }
+.lb-formula, .lb-note { padding: 14px 18px; font-size: 0.84rem; color: var(--text-secondary); line-height: 1.5; }
+.lb-formula code, .lb-note code { color: var(--accent-brand); }
+
+@media (max-width: 820px) {
+  .sprint-row { grid-template-columns: 1fr; }
+}

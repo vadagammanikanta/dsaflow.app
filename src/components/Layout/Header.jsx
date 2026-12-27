@@ -189,6 +189,8 @@ export default function Header() {
             <div className="header-more-dropdown" onClick={() => setMoreOpen(false)}>
               <NavLink to="/placement" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>🧭 Placement Test</NavLink>
               <NavLink to="/revisions" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>🔁 Revisions &amp; Journal</NavLink>
+              <NavLink to="/step-through" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>🎯 Predict Step-Through</NavLink>
+              <NavLink to="/mock-round" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>⏱ Timed Mock Round</NavLink>
               <NavLink to="/speedrun" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>⚡ Pattern Speedrun</NavLink>
               <NavLink to="/battle" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>⚔️ Complexity Battle</NavLink>
               <NavLink to="/quiz" className={({ isActive }) => isActive ? 'header-more-item active' : 'header-more-item'}>✅ Mock Quiz</NavLink>

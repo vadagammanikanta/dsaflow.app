@@ -7,9 +7,11 @@ import { useAuth } from '../../context/AuthContext';
 import { SafeMarkdown } from '../../services/markdown.jsx';
 import { apiFetch } from '../../services/apiClient.js';
 import { readScopedJson, writeScopedJson, readScopedString, STORAGE_KEYS } from '../../services/storage.js';
+import { computeGhostComparison } from '../../../shared/readiness.js';
+import BreakMyCodePanel from './BreakMyCodePanel';
 
 export default function Arena() {
-  const { appState, updateAppState, saveApproachNote, upsertRevisionItem } = useApp();
+  const { appState, updateAppState, saveApproachNote, upsertRevisionItem, recordSolveTime } = useApp();
   const { user } = useAuth();
   const uid = user?.uid || null;
 
@@ -38,6 +40,19 @@ export default function Arena() {
   const [showExplain, setShowExplain] = useState(false);
   const [showThinkBox, setShowThinkBox] = useState(true);
   const [celebrateBurst, setCelebrateBurst] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    const resetId = setTimeout(() => setElapsedSec(0), 0);
+    const timer = setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => {
+      clearTimeout(resetId);
+      clearInterval(timer);
+    };
+  }, [activeProblemId]);
+
+  const ghostBestSec = appState.solveTimes?.[activeProblemId] || 0;
+  const ghost = computeGhostComparison(elapsedSec, ghostBestSec);
 
   // Complexity State hooks
   const [complexityResult, setComplexityResult] = useState({
@@ -254,6 +269,7 @@ export default function Arena() {
         if (data.allPassed) {
           setCelebrateBurst(true);
           setTimeout(() => setCelebrateBurst(false), 2400);
+          recordSolveTime(activeProblemId, elapsedSec);
           if (activeProblem) {
             upsertRevisionItem({
               id: activeProblem.id,
@@ -386,6 +402,29 @@ export default function Arena() {
           </select>
         </div>
 
+        {/* Ghost Race against personal best solving time */}
+        <div className="ghost-bar">
+          <div className="ghost-bar-top">
+            <span>
+              Timer: <strong>{Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')}</strong>
+            </span>
+            {ghost.hasGhost ? (
+              <span className={`ghost-status is-${ghost.status}`}>
+                {ghost.status === 'ahead'
+                  ? `Ahead of Ghost (${Math.abs(ghost.deltaSec)}s left)`
+                  : `Ghost finished ${Math.abs(ghost.deltaSec)}s ago`}
+              </span>
+            ) : (
+              <span className="ghost-status">First run — sets your Ghost PB!</span>
+            )}
+          </div>
+          {ghost.hasGhost && (
+            <div className="ghost-track">
+              <div className={`ghost-fill is-${ghost.status}`} style={{ width: `${ghost.progressPct}%` }} />
+            </div>
+          )}
+        </div>
+
         {/* Think Before You Code (English / Hinglish) */}
         <div className="think-box">
           <button
@@ -406,6 +445,19 @@ export default function Arena() {
             />
           )}
         </div>
+
+        {/* Break My Code edge-case & counterexample helper */}
+        <BreakMyCodePanel
+          problemId={activeProblemId}
+          problemTitle={activeProblem?.title || activeProblemId}
+          language={appState.selectedLanguage}
+          code={code}
+          uid={uid}
+          onRunCustom={(stdin) => {
+            setCustomInput(stdin);
+            setActiveTab('custom');
+          }}
+        />
 
         {/* LeetCode / GFG Problem Importer */}
         <form onSubmit={handleImportProblem} style={{ marginTop: '16px', background: 'rgba(255, 255, 255, 0.02)', padding: '14px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>

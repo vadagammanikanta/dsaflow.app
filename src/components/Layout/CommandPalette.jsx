@@ -8,6 +8,8 @@ const ROUTE_ITEMS = [
   { id: 'r-dash', type: 'Page', title: 'Dashboard', subtitle: 'Continue button, Daily Mission & overview', to: '/', keywords: 'home start overview mission continue' },
   { id: 'r-placement', type: 'New', title: '10-Min Placement Test', subtitle: 'Optional diagnostic to pick your starting module', to: '/placement', keywords: 'diagnostic level test start onboarding' },
   { id: 'r-revisions', type: 'New', title: 'Revisions & Mistake Journal', subtitle: 'Spaced repetition queue & English/Hinglish mistake log', to: '/revisions', keywords: 'revision spaced mistake journal notes' },
+  { id: 'r-step', type: 'New', title: 'Predict Step-Through', subtitle: 'Interactive arrays, pointers & recursion call stack traces', to: '/step-through', keywords: 'predict step trace recursion array pointer' },
+  { id: 'r-mock', type: 'New', title: 'Timed Mock Round', subtitle: 'Interview clock + Explain Your Solution rubric & AI score', to: '/mock-round', keywords: 'mock round timer interview explain' },
   { id: 'r-speedrun', type: 'New', title: 'Pattern Speedrun', subtitle: '60-second pattern recognition game + X-Ray mode', to: '/speedrun', keywords: 'game timer xray quiz fast' },
   { id: 'r-battle', type: 'New', title: 'Complexity Battle', subtitle: 'O(N²) vs O(N log N) vs O(N) live race simulator', to: '/battle', keywords: 'big o race boss tle' },
   { id: 'r-roadmap', type: 'Page', title: 'Roadmap', subtitle: '7-phase structured DSA path', to: '/roadmap', keywords: 'plan phases path' },

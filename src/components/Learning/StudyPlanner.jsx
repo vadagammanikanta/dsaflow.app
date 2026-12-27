@@ -1,37 +1,58 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { curriculum } from '../../../modules/learning/content_a2z';
+import { computeSprintSchedule } from '../../../shared/readiness.js';
+import { daysUntilDateKey } from '../../../shared/dates.js';
+
+const COMPANY_TRACKS = Object.freeze({
+  Amazon: ['Sliding Window', 'BFS / DFS', 'Heaps (Top K)', 'Dynamic Programming'],
+  Google: ['Graphs', 'Topological Sort', 'Binary Search on Answer', 'Intervals'],
+  Microsoft: ['Linked Lists', 'Trees & BST', 'Strings', 'Two Pointers'],
+  Flipkart: ['DP', 'Greedy', 'Graphs', 'Stack / Monotonic'],
+  Adobe: ['Arrays', 'Backtracking', 'Trees', 'Bit Manipulation'],
+  Meta: ['HashMap', 'Prefix Sum', 'Two Pointers', 'Trees'],
+});
 
 export default function StudyPlanner() {
-  const { appState, setInterviewDate } = useApp();
+  const { appState, updateAppState, setInterviewDate } = useApp();
   const [pickedDate, setPickedDate] = useState(appState.interviewDate || '');
-  const [saved, setSaved] = useState(!!appState.interviewDate);
+  const [saved, setSaved] = useState(Boolean(appState.interviewDate));
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const dailyMinutes = Number(appState.dailyMinutes) || 60;
+  const selectedCompanies = useMemo(() => appState.targetCompanies || [], [appState.targetCompanies]);
 
-  const daysLeft = useMemo(() => {
-    if (!appState.interviewDate) return null;
-    return Math.max(0, Math.ceil((new Date(appState.interviewDate) - today) / 86400000));
-  }, [appState.interviewDate]);
+  const daysLeft = useMemo(
+    () => (appState.interviewDate ? Math.max(0, daysUntilDateKey(appState.interviewDate) ?? 0) : null),
+    [appState.interviewDate]
+  );
 
-  const completedSet = new Set(appState.completedLessons || []);
-  const remaining = curriculum.filter(l => !completedSet.has(l.id));
+  const completedSet = useMemo(() => new Set(appState.completedLessons || []), [appState.completedLessons]);
+  const remaining = useMemo(() => curriculum.filter((l) => !completedSet.has(l.id)), [completedSet]);
 
-  const plan = useMemo(() => {
-    if (!appState.interviewDate || !daysLeft) return [];
-    const perDay = Math.max(1, Math.ceil(remaining.length / daysLeft));
-    const days = [];
-    let idx = 0;
-    for (let d = 0; d < Math.min(daysLeft, 60) && idx < remaining.length; d++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() + d);
-      const dayLessons = remaining.slice(idx, idx + perDay);
-      idx += perDay;
-      days.push({ date, lessons: dayLessons });
-    }
-    return days;
-  }, [appState.interviewDate, daysLeft, remaining]);
+  const sprint = useMemo(() => {
+    if (!appState.interviewDate || !daysLeft) return null;
+    return computeSprintSchedule({
+      remainingModules: remaining,
+      daysLeft,
+      dailyMinutes,
+      minutesPerModule: 30,
+    });
+  }, [appState.interviewDate, daysLeft, remaining, dailyMinutes]);
+
+  const priorityPatterns = useMemo(() => {
+    const set = new Set();
+    selectedCompanies.forEach((c) => {
+      (COMPANY_TRACKS[c] || []).forEach((p) => set.add(p));
+    });
+    return Array.from(set);
+  }, [selectedCompanies]);
+
+  const toggleCompany = (name) => {
+    const next = selectedCompanies.includes(name)
+      ? selectedCompanies.filter((c) => c !== name)
+      : [...selectedCompanies, name];
+    updateAppState({ targetCompanies: next });
+  };
 
   const handleSave = () => {
     if (pickedDate) {
@@ -40,149 +61,113 @@ export default function StudyPlanner() {
     }
   };
 
-  const formatDate = (d) => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-  const isToday = (d) => d.toDateString() === new Date().toDateString();
-
-  const diffColors = { Beginner: '#10b981', Intermediate: '#f59e0b', Advanced: '#f43f5e' };
+  const formatOffset = (offset) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
 
   return (
-    <section style={{ padding: '0 0 40px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, background: 'linear-gradient(90deg, #a78bfa, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', margin: '0 0 6px' }}>
-          📅 Smart Study Planner
-        </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
-          Enter your interview date — we'll auto-generate your day-by-day study schedule
-        </p>
+    <section className="planner-page">
+      <div className="rev-hero">
+        <div>
+          <span className="proof-eyebrow">COMPANY SPRINT PLANNER</span>
+          <h1>Realistic plan from your date &amp; free time</h1>
+          <p>Never overload a day. Pick your target date, daily minutes, and companies to build an honest sprint schedule.</p>
+        </div>
       </div>
 
-      {/* Date Picker Card */}
-      <div className="card" style={{ padding: '24px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '220px' }}>
-          <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            🎯 Target Interview Date
-          </label>
-          <input
-            type="date"
-            value={pickedDate}
-            min={(() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()}
-            onChange={e => { setPickedDate(e.target.value); setSaved(false); }}
-            style={{
-              background: 'var(--bg-input)', border: '1px solid var(--border-glass)',
-              borderRadius: '10px', padding: '10px 14px', color: 'var(--text-primary)',
-              fontSize: '1rem', fontFamily: 'var(--font-main)', outline: 'none', width: '100%',
-            }}
-          />
+      {/* Controls Card */}
+      <div className="card sprint-controls">
+        <div className="sprint-row">
+          <div className="sprint-field">
+            <label htmlFor="sprint-date">Target Placement / Interview Date</label>
+            <input
+              id="sprint-date"
+              type="date"
+              className="stuck-search"
+              value={pickedDate}
+              min={(() => {
+                const d = new Date();
+                d.setDate(d.getDate() + 1);
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              })()}
+              onChange={(e) => { setPickedDate(e.target.value); setSaved(false); }}
+            />
+          </div>
+          <div className="sprint-field">
+            <label htmlFor="sprint-mins">Daily Free Time: <strong>{dailyMinutes} min/day</strong></label>
+            <input
+              id="sprint-mins"
+              type="range"
+              min={30}
+              max={240}
+              step={15}
+              value={dailyMinutes}
+              onChange={(e) => updateAppState({ dailyMinutes: Number(e.target.value) })}
+            />
+          </div>
+          <button type="button" className="btn btn-primary" onClick={handleSave} disabled={!pickedDate}>
+            {saved ? 'Plan Updated ✓' : 'Generate Sprint Plan'}
+          </button>
         </div>
-        <button className="btn btn-primary" style={{ padding: '12px 24px', fontSize: '0.9rem' }} onClick={handleSave} disabled={!pickedDate}>
-          {saved ? '✅ Plan Generated!' : '📋 Generate Plan'}
-        </button>
-      </div>
 
-      {/* Stats Row */}
-      {appState.interviewDate && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', marginBottom: '24px' }}>
-          {[
-            { icon: '📅', label: 'Days Left', value: daysLeft || '—', color: daysLeft < 7 ? '#f43f5e' : '#06b6d4' },
-            { icon: '📚', label: 'Modules Left', value: remaining.length, color: '#a78bfa' },
-            { icon: '✅', label: 'Completed', value: completedSet.size, color: '#10b981' },
-            { icon: '⚡', label: 'Per Day', value: daysLeft ? Math.ceil(remaining.length / daysLeft) : '—', color: '#f59e0b' },
-          ].map(s => (
-            <div key={s.label} className="card" style={{ padding: '16px', textAlign: 'center' }}>
-              <div style={{ fontSize: '1.4rem', marginBottom: '4px' }}>{s.icon}</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: s.color }}>{s.value}</div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>{s.label}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Day-by-day Plan */}
-      {plan.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {plan.map((day, i) => {
-            const allDone = day.lessons.every(l => completedSet.has(l.id));
-            return (
-              <div
-                key={i}
-                className="card"
-                style={{
-                  padding: '16px 20px',
-                  border: isToday(day.date)
-                    ? '1px solid rgba(124,77,255,0.5)'
-                    : allDone ? '1px solid rgba(16,185,129,0.3)' : '1px solid var(--border-glass)',
-                  background: isToday(day.date)
-                    ? 'rgba(124,77,255,0.06)'
-                    : allDone ? 'rgba(16,185,129,0.04)' : undefined,
-                }}
+        <div className="sprint-companies">
+          <span className="battle-control-label">Target Company Pattern Focus (Optional)</span>
+          <div className="rev-filter-row">
+            {Object.keys(COMPANY_TRACKS).map((company) => (
+              <button
+                key={company}
+                type="button"
+                className={`rev-filter-pill${selectedCompanies.includes(company) ? ' is-active' : ''}`}
+                onClick={() => toggleCompany(company)}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
-                      background: isToday(day.date) ? 'linear-gradient(135deg, #7c3aed, #06b6d4)' : allDone ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.05)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '0.85rem', fontWeight: 700, color: isToday(day.date) ? '#fff' : allDone ? '#10b981' : 'var(--text-muted)',
-                    }}>
-                      {allDone ? '✓' : `D${i + 1}`}
-                    </div>
-                    <div>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem', color: isToday(day.date) ? '#c4b5fd' : 'var(--text-primary)' }}>
-                        {formatDate(day.date)}
-                      </span>
-                      {isToday(day.date) && <span style={{ marginLeft: '8px', fontSize: '0.7rem', background: 'rgba(124,77,255,0.2)', color: '#c4b5fd', padding: '2px 8px', borderRadius: '99px', fontWeight: 600 }}>TODAY</span>}
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {day.lessons.length} module{day.lessons.length !== 1 ? 's' : ''}
-                  </span>
+                {company}
+              </button>
+            ))}
+          </div>
+          {priorityPatterns.length > 0 && (
+            <div className="sprint-priority">
+              <strong>Prioritize these patterns:</strong> {priorityPatterns.join(' · ')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sprint Stats */}
+      {sprint && (
+        <>
+          <div className="sprint-stats">
+            <div className="card"><strong>{daysLeft}</strong><span>Days Left</span></div>
+            <div className="card"><strong>{sprint.capacityPerDay}</strong><span>Modules / Day Cap</span></div>
+            <div className="card"><strong>{remaining.length}</strong><span>Modules Left</span></div>
+            <div className="card"><strong>{sprint.totalNeededDays}d</strong><span>Estimated Sprint</span></div>
+          </div>
+
+          {sprint.overloaded && (
+            <div className="card sprint-warning">
+              <strong>Heads up:</strong> At <strong>{dailyMinutes} min/day</strong>, {sprint.overflowCount} module(s) spill past your target date. Either increase daily time slightly or focus on your highest-priority company patterns first.
+            </div>
+          )}
+
+          <div className="rev-list">
+            {sprint.schedule.map((day) => (
+              <div key={day.dayOffset} className={`card sprint-day${day.dayOffset === 0 ? ' is-today' : ''}`}>
+                <div className="sprint-day-head">
+                  <strong>{day.dayOffset === 0 ? `Today — ${formatOffset(0)}` : formatOffset(day.dayOffset)}</strong>
+                  <span>~{day.estMinutes} min</span>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {day.lessons.map((lesson, j) => {
-                    const done = completedSet.has(lesson.id);
-                    return (
-                      <div key={j} style={{
-                        display: 'flex', alignItems: 'center', gap: '10px',
-                        padding: '8px 12px', borderRadius: '8px',
-                        background: done ? 'rgba(16,185,129,0.08)' : 'rgba(255,255,255,0.03)',
-                        border: `1px solid ${done ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.05)'}`,
-                      }}>
-                        <span style={{ fontSize: '1rem', flexShrink: 0 }}>{lesson.icon || '📖'}</span>
-                        <span style={{ flex: 1, fontSize: '0.85rem', color: done ? '#10b981' : 'var(--text-primary)', textDecoration: done ? 'line-through' : 'none' }}>
-                          {lesson.title}
-                        </span>
-                        <span style={{
-                          fontSize: '0.7rem', fontWeight: 600,
-                          color: diffColors[lesson.difficulty] || '#94a3b8',
-                          background: `${diffColors[lesson.difficulty] || '#94a3b8'}18`,
-                          padding: '2px 8px', borderRadius: '99px',
-                          border: `1px solid ${diffColors[lesson.difficulty] || '#94a3b8'}30`,
-                        }}>
-                          {lesson.difficulty}
-                        </span>
-                        {done && <span style={{ fontSize: '0.8rem', color: '#10b981' }}>✓</span>}
-                      </div>
-                    );
-                  })}
+                <div className="sprint-day-mods">
+                  {day.modules.map((m) => (
+                    <span key={m.id} className="sprint-mod-chip">
+                      {m.icon} {m.title}
+                    </span>
+                  ))}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      ) : !appState.interviewDate ? (
-        <div className="card" style={{ padding: '48px', textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '16px' }}>📅</div>
-          <h3 style={{ color: 'var(--text-primary)', marginBottom: '8px' }}>Set Your Interview Date Above</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            We'll generate a personalized day-by-day study plan tailored to your timeline.
-          </p>
-        </div>
-      ) : (
-        <div className="card" style={{ padding: '32px', textAlign: 'center' }}>
-          <div style={{ fontSize: '2rem', marginBottom: '12px' }}>🎉</div>
-          <h3 style={{ color: '#10b981' }}>All Modules Completed!</h3>
-          <p style={{ color: 'var(--text-muted)' }}>You're fully prepared. Go ace that interview! 🚀</p>
-        </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

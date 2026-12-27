@@ -32,6 +32,8 @@ const PatternSpeedrun = lazy(() => import('./components/Learning/PatternSpeedrun
 const ComplexityBattle = lazy(() => import('./components/Visualizer/ComplexityBattle'));
 const PlacementTest = lazy(() => import('./components/Learning/PlacementTest'));
 const RevisionJournal = lazy(() => import('./components/Learning/RevisionJournal'));
+const PredictStepper = lazy(() => import('./components/Visualizer/PredictStepper'));
+const TimedMockRound = lazy(() => import('./components/Learning/TimedMockRound'));
 
 const PageLoader = () => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'var(--text-muted)', flexDirection: 'column', gap: '12px' }}>
@@ -155,6 +157,8 @@ function AppLayout() {
               <Route path="/battle" element={<ComplexityBattle />} />
               <Route path="/placement" element={<PlacementTest />} />
               <Route path="/revisions" element={<RevisionJournal />} />
+              <Route path="/step-through" element={<PredictStepper />} />
+              <Route path="/mock-round" element={<TimedMockRound />} />
               <Route path="/admin-dsa-secret" element={<AdminDashboard />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

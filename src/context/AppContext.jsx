@@ -121,6 +121,8 @@ function createEmptyAppState() {
     hintsUsed: {},
     dailyMissionDone: {},
     approachNotes: {},
+    solveTimes: {},
+    mockRoundsCompleted: 0,
     revisionQueue: [],
     mistakeJournal: [],
     notes: {},
@@ -150,6 +152,8 @@ export function sanitizeAndRefreshState(raw) {
     hintsUsed: raw.hintsUsed && typeof raw.hintsUsed === 'object' ? raw.hintsUsed : {},
     dailyMissionDone: raw.dailyMissionDone && typeof raw.dailyMissionDone === 'object' ? raw.dailyMissionDone : {},
     approachNotes: raw.approachNotes && typeof raw.approachNotes === 'object' ? raw.approachNotes : {},
+    solveTimes: raw.solveTimes && typeof raw.solveTimes === 'object' ? raw.solveTimes : {},
+    mockRoundsCompleted: Number(raw.mockRoundsCompleted) || 0,
     revisionQueue: Array.isArray(raw.revisionQueue) ? raw.revisionQueue : [],
     mistakeJournal: Array.isArray(raw.mistakeJournal) ? raw.mistakeJournal : [],
     targetCompanies: Array.isArray(raw.targetCompanies) ? raw.targetCompanies : [],
@@ -256,6 +260,8 @@ export function AppProvider({ children }) {
           hintsUsed: { ...(localUserState.hintsUsed || {}), ...(cloudData.hintsUsed || {}) },
           dailyMissionDone: { ...(localUserState.dailyMissionDone || {}), ...(cloudData.dailyMissionDone || {}) },
           approachNotes: { ...(localUserState.approachNotes || {}), ...(cloudData.approachNotes || {}) },
+          solveTimes: { ...(localUserState.solveTimes || {}), ...(cloudData.solveTimes || {}) },
+          mockRoundsCompleted: Math.max(Number(localUserState.mockRoundsCompleted) || 0, Number(cloudData.mockRoundsCompleted) || 0),
           revisionQueue: cloudData.revisionQueue?.length ? cloudData.revisionQueue : (localUserState.revisionQueue || []),
           mistakeJournal: cloudData.mistakeJournal?.length ? cloudData.mistakeJournal : (localUserState.mistakeJournal || []),
           dailyMinutes: cloudData.dailyMinutes || localUserState.dailyMinutes || 60,
@@ -521,6 +527,19 @@ export function AppProvider({ children }) {
     }));
   };
 
+  const recordSolveTime = (problemId, seconds) => {
+    const cleanSec = Math.max(1, Math.round(Number(seconds) || 0));
+    if (!problemId || !Number.isFinite(cleanSec)) return;
+    setAppState(prev => {
+      const existing = Number(prev.solveTimes?.[problemId]) || Infinity;
+      if (cleanSec >= existing) return prev;
+      return {
+        ...prev,
+        solveTimes: { ...(prev.solveTimes || {}), [problemId]: cleanSec },
+      };
+    });
+  };
+
   const interviewDaysLeft = daysUntilDateKey(appState.interviewDate);
 
   const markPOTDSolved = (potdId) => {
@@ -597,6 +616,7 @@ export function AppProvider({ children }) {
       addMistakeEntry,
       deleteMistakeEntry,
       toggleMistakeReviewed,
+      recordSolveTime,
       mobileMenuOpen,
       setMobileMenuOpen,
       checkNightOwlBadge,

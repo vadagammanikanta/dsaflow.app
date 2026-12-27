@@ -59,10 +59,40 @@ function formatDuration(ops) {
   return `${Math.max(0.01, sec * 1e6).toFixed(2)} µs`;
 }
 
+const LADDERS = [
+  {
+    id: 'two-sum',
+    title: 'Two Sum Optimization Ladder',
+    levels: [
+      { tier: 'Level 1 • Brute', bigo: 'O(N²)', move: 'Nested loops check every pair (i, j).' },
+      { tier: 'Level 2 • Better', bigo: 'O(N log N)', move: 'Sort value+index pairs, then run converging Two Pointers.' },
+      { tier: 'Level 3 • Best', bigo: 'O(N)', move: 'Cache seen values in a HashMap and check (target - x) in O(1).' },
+    ],
+  },
+  {
+    id: 'max-sub',
+    title: 'Maximum Subarray Optimization Ladder',
+    levels: [
+      { tier: 'Level 1 • Brute', bigo: 'O(N³)', move: 'Try every (i, j) pair and re-sum the slice inside.' },
+      { tier: 'Level 2 • Better', bigo: 'O(N²)', move: 'Reuse running sum while expanding j from i.' },
+      { tier: 'Level 3 • Best', bigo: 'O(N)', move: "Kadane's algorithm: restart whenever running sum hurts nums[i]." },
+    ],
+  },
+  {
+    id: 'search',
+    title: 'Sorted Array Search Ladder',
+    levels: [
+      { tier: 'Level 1 • Brute', bigo: 'O(N)', move: 'Linear scan from index 0 to N-1.' },
+      { tier: 'Level 2 • Best', bigo: 'O(log N)', move: 'Binary Search cuts half the remaining search space every step.' },
+    ],
+  },
+];
+
 export default function ComplexityBattle() {
   const [n, setN] = useState(100000);
   const [raceTick, setRaceTick] = useState(0);
   const [activeId, setActiveId] = useState('quad');
+  const [unlockedLevel, setUnlockedLevel] = useState({ 'two-sum': 1, 'max-sub': 1, search: 1 });
 
   const rows = useMemo(() => {
     const computed = FIGHTERS.map((f) => {
@@ -168,6 +198,47 @@ export default function ComplexityBattle() {
             <strong>How to level up</strong>
             <p>{active.upgrade}</p>
           </div>
+        </div>
+      </div>
+
+      {/* Brute -> Best Optimization Ladders */}
+      <div className="card battle-panel">
+        <div>
+          <span className="proof-eyebrow">BRUTE → BEST LEVELS</span>
+          <h2 style={{ margin: '4px 0 0', fontSize: '1.2rem' }}>Unlock each optimization tier one move at a time</h2>
+        </div>
+        <div className="ladder-grid">
+          {LADDERS.map((ladder) => {
+            const unlocked = unlockedLevel[ladder.id] || 1;
+            return (
+              <div key={ladder.id} className="ladder-card">
+                <strong>{ladder.title}</strong>
+                <div className="ladder-steps">
+                  {ladder.levels.map((lvl, idx) => {
+                    const isOpen = idx + 1 <= unlocked;
+                    return (
+                      <div key={lvl.tier} className={`ladder-step${isOpen ? ' is-open' : ''}`}>
+                        <div className="ladder-step-top">
+                          <span>{lvl.tier}</span>
+                          <code>{isOpen ? lvl.bigo : '???'}</code>
+                        </div>
+                        <p>{isOpen ? lvl.move : 'Try optimizing before unlocking this tier.'}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+                {unlocked < ladder.levels.length && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setUnlockedLevel((prev) => ({ ...prev, [ladder.id]: unlocked + 1 }))}
+                  >
+                    Unlock Level {unlocked + 1} →
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
