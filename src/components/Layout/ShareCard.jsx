@@ -36,7 +36,7 @@ export default function ShareCard({ type, value, userName, onClose }) {
       : `Just completed the "${value}" phase on dsaflow.app!`;
 
   const shareText = encodeURIComponent(
-    `${title} — ${subtitle} Join me on dsaflow.app — India's best DSA platform for placements! 🚀 https://dsaflow.app`
+    `${title} — ${subtitle} Practice DSA step by step on dsaflow.app → https://dsaflow.app`
   );
 
   const twitterUrl = `https://twitter.com/intent/tweet?text=${shareText}`;
@@ -159,8 +159,8 @@ export default function ShareCard({ type, value, userName, onClose }) {
           </div>
         </div>
 
-        <p style={{ color: '#334155', fontSize: '0.75rem' }}>
-          Sharing = more friends joining = India's devs getting placed 🇮🇳
+        <p style={{ color: '#64748b', fontSize: '0.75rem' }}>
+          Consistency compounds — share your real progress with a friend.
         </p>
       </div>
     </div>

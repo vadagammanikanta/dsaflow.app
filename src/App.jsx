@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Header from './components/Layout/Header';
 import Navbar from './components/Layout/Navbar';
 import CommandPalette from './components/Layout/CommandPalette';
+import StuckDrawer from './components/Learning/StuckDrawer';
 import Dashboard from './components/Learning/Dashboard';
 import Roadmap from './components/Learning/Roadmap';
 import LearningHub from './components/Learning/LearningHub';
@@ -29,6 +30,7 @@ const Leaderboard = lazy(() => import('./components/Learning/Leaderboard'));
 const Duels = lazy(() => import('./components/Learning/Duels'));
 const PatternSpeedrun = lazy(() => import('./components/Learning/PatternSpeedrun'));
 const ComplexityBattle = lazy(() => import('./components/Visualizer/ComplexityBattle'));
+const PlacementTest = lazy(() => import('./components/Learning/PlacementTest'));
 
 const PageLoader = () => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'var(--text-muted)', flexDirection: 'column', gap: '12px' }}>
@@ -89,6 +91,8 @@ function AppLayout() {
   const location = useLocation();
   const isFlushRoute = location.pathname === '/ai' || location.pathname === '/admin-dsa-secret';
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [stuckOpen, setStuckOpen] = useState(false);
+  const [stuckProblemId, setStuckProblemId] = useState(null);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -98,11 +102,17 @@ function AppLayout() {
       }
     };
     const onOpenCmd = () => setCmdOpen(true);
+    const onOpenStuck = (e) => {
+      setStuckProblemId(e?.detail?.problemId || null);
+      setStuckOpen(true);
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('dsaflow:open-cmdk', onOpenCmd);
+    window.addEventListener('dsaflow:open-stuck', onOpenStuck);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('dsaflow:open-cmdk', onOpenCmd);
+      window.removeEventListener('dsaflow:open-stuck', onOpenStuck);
     };
   }, []);
 
@@ -142,6 +152,7 @@ function AppLayout() {
               <Route path="/duels" element={<Duels />} />
               <Route path="/speedrun" element={<PatternSpeedrun />} />
               <Route path="/battle" element={<ComplexityBattle />} />
+              <Route path="/placement" element={<PlacementTest />} />
               <Route path="/admin-dsa-secret" element={<AdminDashboard />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -149,6 +160,7 @@ function AppLayout() {
         </main>
       </div>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <StuckDrawer open={stuckOpen} initialProblemId={stuckProblemId} onClose={() => setStuckOpen(false)} />
       <QuotesTicker />
     </>
   );

@@ -98,6 +98,7 @@ const VALID_LESSON_IDS = new Set(curriculum.map(c => c.id));
 
 function createEmptyAppState() {
   return {
+    schemaVersion: 2,
     completedLessons: [],
     solvedProblems: {},
     bookmarkedProblems: {},
@@ -108,8 +109,18 @@ function createEmptyAppState() {
     activeDifficulty: 'all',
     activeLessonId: 'language-syntax',
     dayStreak: 1,
+    bestStreak: 1,
     lastActiveDate: todayStr(),
     interviewDate: null,
+    dailyMinutes: 60,
+    targetCompanies: [],
+    placementResult: null,
+    placementDismissed: false,
+    hintsUsed: {},
+    dailyMissionDone: {},
+    approachNotes: {},
+    revisionQueue: [],
+    mistakeJournal: [],
     notes: {},
     potdSolved: {},
     potdStreak: 0,
@@ -122,21 +133,33 @@ function createEmptyAppState() {
   };
 }
 
-function sanitizeAndRefreshState(raw) {
+export function sanitizeAndRefreshState(raw) {
   const base = createEmptyAppState();
   if (!raw || typeof raw !== 'object') return base;
 
   const merged = {
     ...base,
     ...raw,
-    completedLessons: (raw.completedLessons || []).filter(id => VALID_LESSON_IDS.has(id)),
+    schemaVersion: 2,
+    completedLessons: Array.isArray(raw.completedLessons)
+      ? raw.completedLessons.filter(id => VALID_LESSON_IDS.has(id))
+      : [],
     activeLessonId: VALID_LESSON_IDS.has(raw.activeLessonId) ? raw.activeLessonId : 'language-syntax',
+    hintsUsed: raw.hintsUsed && typeof raw.hintsUsed === 'object' ? raw.hintsUsed : {},
+    dailyMissionDone: raw.dailyMissionDone && typeof raw.dailyMissionDone === 'object' ? raw.dailyMissionDone : {},
+    approachNotes: raw.approachNotes && typeof raw.approachNotes === 'object' ? raw.approachNotes : {},
+    revisionQueue: Array.isArray(raw.revisionQueue) ? raw.revisionQueue : [],
+    mistakeJournal: Array.isArray(raw.mistakeJournal) ? raw.mistakeJournal : [],
+    targetCompanies: Array.isArray(raw.targetCompanies) ? raw.targetCompanies : [],
+    dailyMinutes: Number.isFinite(raw.dailyMinutes) && raw.dailyMinutes > 0 ? raw.dailyMinutes : 60,
+    bestStreak: Math.max(Number(raw.bestStreak) || 1, Number(raw.dayStreak) || 1),
   };
 
   const today = todayStr();
   const lastActive = merged.lastActiveDate || null;
   if (lastActive !== today) {
     merged.dayStreak = computeStreak(lastActive, merged.dayStreak || 0);
+    merged.bestStreak = Math.max(merged.bestStreak || 1, merged.dayStreak || 1);
     merged.lastActiveDate = today;
     const newlyEarned = computeBadges(merged);
     if (newlyEarned.length > 0) {
@@ -225,6 +248,15 @@ export function AppProvider({ children }) {
           interviewDate: cloudData.interviewDate || localUserState.interviewDate,
           leaderboardName: cloudData.leaderboardName || localUserState.leaderboardName || '',
           notifEnabled: Boolean(cloudData.notifEnabled || localUserState.notifEnabled),
+          placementResult: cloudData.placementResult || localUserState.placementResult || null,
+          placementDismissed: Boolean(cloudData.placementDismissed || localUserState.placementDismissed),
+          hintsUsed: { ...(localUserState.hintsUsed || {}), ...(cloudData.hintsUsed || {}) },
+          dailyMissionDone: { ...(localUserState.dailyMissionDone || {}), ...(cloudData.dailyMissionDone || {}) },
+          approachNotes: { ...(localUserState.approachNotes || {}), ...(cloudData.approachNotes || {}) },
+          revisionQueue: cloudData.revisionQueue?.length ? cloudData.revisionQueue : (localUserState.revisionQueue || []),
+          mistakeJournal: cloudData.mistakeJournal?.length ? cloudData.mistakeJournal : (localUserState.mistakeJournal || []),
+          dailyMinutes: cloudData.dailyMinutes || localUserState.dailyMinutes || 60,
+          targetCompanies: cloudData.targetCompanies?.length ? cloudData.targetCompanies : (localUserState.targetCompanies || []),
         });
         setAppState(cloudSanitized);
         writeScopedJson(STORAGE_KEYS.APP_STATE, currentUid, cloudSanitized);
@@ -359,6 +391,68 @@ export function AppProvider({ children }) {
     updateAppState({ interviewDate: dateStr });
   };
 
+  const recordHintUsed = (problemId, stepNumber, category = 'approach') => {
+    if (!problemId) return;
+    setAppState(prev => {
+      const existing = prev.hintsUsed?.[problemId] || { maxStep: 0 };
+      const nextMax = Math.max(existing.maxStep || 0, Number(stepNumber) || 0);
+      return {
+        ...prev,
+        hintsUsed: {
+          ...(prev.hintsUsed || {}),
+          [problemId]: {
+            maxStep: nextMax,
+            category,
+            lastAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+  };
+
+  const toggleDailyMissionProblem = (problemId, dateKey = todayStr()) => {
+    setAppState(prev => {
+      const current = prev.dailyMissionDone?.[dateKey] || { concept: false, problems: [], revision: false };
+      const list = Array.isArray(current.problems) ? current.problems : [];
+      const nextProblems = list.includes(problemId)
+        ? list.filter(id => id !== problemId)
+        : [...list, problemId];
+      return {
+        ...prev,
+        dailyMissionDone: {
+          ...(prev.dailyMissionDone || {}),
+          [dateKey]: { ...current, problems: nextProblems },
+        },
+      };
+    });
+  };
+
+  const toggleDailyMissionSlot = (slot, dateKey = todayStr()) => {
+    if (slot !== 'concept' && slot !== 'revision') return;
+    setAppState(prev => {
+      const current = prev.dailyMissionDone?.[dateKey] || { concept: false, problems: [], revision: false };
+      return {
+        ...prev,
+        dailyMissionDone: {
+          ...(prev.dailyMissionDone || {}),
+          [dateKey]: { ...current, [slot]: !current[slot] },
+        },
+      };
+    });
+  };
+
+  const savePlacementResult = (result) => {
+    setAppState(prev => ({
+      ...prev,
+      placementResult: { ...result, completedAt: new Date().toISOString() },
+      placementDismissed: true,
+      activeLessonId: result?.startLessonId && VALID_LESSON_IDS.has(result.startLessonId)
+        ? result.startLessonId
+        : prev.activeLessonId,
+      dailyMinutes: result?.recommendedMinutes || prev.dailyMinutes || 60,
+    }));
+  };
+
   const interviewDaysLeft = daysUntilDateKey(appState.interviewDate);
 
   const markPOTDSolved = (potdId) => {
@@ -425,6 +519,10 @@ export function AppProvider({ children }) {
       markPOTDSolved,
       clearNewBadges,
       resetProgress,
+      recordHintUsed,
+      toggleDailyMissionProblem,
+      toggleDailyMissionSlot,
+      savePlacementResult,
       mobileMenuOpen,
       setMobileMenuOpen,
       checkNightOwlBadge,

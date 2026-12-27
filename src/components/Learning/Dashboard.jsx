@@ -8,6 +8,7 @@ import HeroFlowConsole from './HeroFlowConsole';
 import ProofCardModal from './ProofCardModal';
 import { getTodayPOTD, BADGES, getWeekKey } from '../../context/AppContext';
 import { todayStr, msUntilNextLocalMidnight } from '../../../shared/dates.js';
+import { buildDailyMission } from '../../../shared/mission.js';
 
 const QUOTES = [
   { text: "An algorithm must be seen to be believed.", author: "Donald Knuth" },
@@ -43,7 +44,16 @@ function usePOTDClock() {
 }
 
 export default function Dashboard() {
-  const { appState, updateAppState, setInterviewDate, interviewDaysLeft, markPOTDSolved, clearNewBadges } = useApp();
+  const {
+    appState,
+    updateAppState,
+    setInterviewDate,
+    interviewDaysLeft,
+    markPOTDSolved,
+    clearNewBadges,
+    toggleDailyMissionProblem,
+    toggleDailyMissionSlot,
+  } = useApp();
   const { trial, user } = useAuth();
   const navigate = useNavigate();
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -120,7 +130,28 @@ export default function Dashboard() {
   const handleCardClick = (lessonId) => { updateAppState({ activeLessonId: lessonId }); navigate('/learn'); };
   const isPremium = trial?.isPaid;
   const completedCount = appState.completedLessons.length;
-  const nextLesson = curriculum.find(l => !appState.completedLessons.includes(l.id)) || curriculum[0];
+  const activeLesson = curriculum.find(l => l.id === appState.activeLessonId);
+  const nextLesson = (activeLesson && !appState.completedLessons.includes(activeLesson.id))
+    ? activeLesson
+    : (curriculum.find(l => !appState.completedLessons.includes(l.id)) || activeLesson || curriculum[0]);
+  const dailyMission = useMemo(
+    () => buildDailyMission({
+      completedLessons: appState.completedLessons,
+      curriculum,
+      now: clockNow,
+      problemCount: 3,
+    }),
+    [appState.completedLessons, clockNow]
+  );
+  const missionState = appState.dailyMissionDone?.[todayKey] || { concept: false, problems: [], revision: false };
+  const missionDoneCount =
+    (missionState.concept || (dailyMission.concept && appState.completedLessons.includes(dailyMission.concept.id)) ? 1 : 0) +
+    dailyMission.problems.filter(p => (missionState.problems || []).includes(p.id)).length +
+    (missionState.revision ? 1 : 0);
+  const missionTotalCount = 1 + dailyMission.problems.length + 1;
+  const openStuckHints = (problemId) => {
+    window.dispatchEvent(new CustomEvent('dsaflow:open-stuck', { detail: { problemId } }));
+  };
   const progressPercent = curriculum.length ? ((completedCount / curriculum.length) * 100).toFixed(1) : 0;
   const dayStreak = appState.dayStreak || 1;
   const problemsSolved = Object.values(appState.patternProgress || {}).reduce((t, p) => t + (p.done?.length || 0), 0);
@@ -238,10 +269,20 @@ export default function Dashboard() {
             </p>
 
             <div className="hero-actions">
-              <button className="btn btn-primary hero-cta-primary" onClick={() => navigate('/learn')}>
-                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
-                Start Learning
+              <button
+                className="btn btn-primary hero-cta-primary hero-continue-btn"
+                onClick={() => {
+                  if (nextLesson?.id) updateAppState({ activeLessonId: nextLesson.id });
+                  navigate('/learn');
+                }}
+              >
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                Continue: {nextLesson?.title || 'Start Learning'}
                 <svg className="hero-cta-arrow" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+              </button>
+              <button className="btn btn-secondary" onClick={() => openStuckHints('two-sum')}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                Stuck?
               </button>
               <button className="btn btn-secondary" onClick={() => navigate('/roadmap')}>
                 <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>
@@ -258,10 +299,6 @@ export default function Dashboard() {
               <button className="btn btn-secondary" onClick={() => setShowProofCard(true)}>
                 <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20V10M18 20V4M6 20v-4" /></svg>
                 Proof Card
-              </button>
-              <button className="btn btn-secondary" onClick={handleWhatsAppShare}>
-                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
-                Share
               </button>
             </div>
 
@@ -280,6 +317,155 @@ export default function Dashboard() {
             dayStreak={dayStreak}
             problemsSolved={problemsSolved}
           />
+        </div>
+      </div>
+
+      {/* ── Optional 10-Min Placement Diagnostic Banner ── */}
+      {!appState.placementResult && !appState.placementDismissed && (
+        <div className="card placement-banner">
+          <div>
+            <span className="proof-eyebrow">NEW HERE? • OPTIONAL 10-MIN CHECK</span>
+            <strong>Not sure where to start?</strong>
+            <small>Take an 8-question diagnostic to pick your ideal starting module — skips what you already know.</small>
+          </div>
+          <div className="placement-banner-actions">
+            <button type="button" className="btn btn-primary" onClick={() => navigate('/placement')}>
+              Take Placement Test →
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => updateAppState({ placementDismissed: true })}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Daily Mission: 1 Concept, 3 Problems, 1 Revision ── */}
+      <div className="card mission-card">
+        <div className="mission-head">
+          <div>
+            <span className="proof-eyebrow">TODAY&apos;S MISSION • {todayKey}</span>
+            <h2>1 Concept · {dailyMission.problems.length} Problems · 1 Revision</h2>
+          </div>
+          <div className="mission-progress-wrap">
+            <span className="mission-progress-label">{missionDoneCount}/{missionTotalCount} done</span>
+            <div className="mission-bar">
+              <div className="mission-bar-fill" style={{ width: `${Math.round((missionDoneCount / missionTotalCount) * 100)}%` }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="mission-grid">
+          {/* Concept Slot */}
+          <div className={`mission-slot${(missionState.concept || (dailyMission.concept && appState.completedLessons.includes(dailyMission.concept.id))) ? ' is-done' : ''}`}>
+            <div className="mission-slot-top">
+              <span className="mission-tag">CONCEPT</span>
+              <button
+                type="button"
+                className="mission-check"
+                onClick={() => toggleDailyMissionSlot('concept', todayKey)}
+                aria-label="Toggle concept done"
+              >
+                {(missionState.concept || (dailyMission.concept && appState.completedLessons.includes(dailyMission.concept.id))) ? '✓' : ''}
+              </button>
+            </div>
+            <strong>{dailyMission.concept?.title || 'Core DSA Module'}</strong>
+            <small>{dailyMission.concept?.category || 'Curriculum'} • {dailyMission.concept?.difficulty || 'Core'}</small>
+            <div className="mission-slot-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  if (dailyMission.concept?.id) updateAppState({ activeLessonId: dailyMission.concept.id });
+                  navigate('/learn');
+                }}
+              >
+                Open Lesson →
+              </button>
+            </div>
+          </div>
+
+          {/* Problems Slot (2-3 hinted problems) */}
+          <div className="mission-slot mission-slot--problems">
+            <div className="mission-slot-top">
+              <span className="mission-tag mission-tag--cyan">PROBLEMS ({dailyMission.problems.length})</span>
+              <span className="mission-subhint">Offline 4-step hints included</span>
+            </div>
+            <div className="mission-problem-list">
+              {dailyMission.problems.map((prob) => {
+                const done = (missionState.problems || []).includes(prob.id);
+                const hintLogged = appState.hintsUsed?.[prob.id]?.maxStep || 0;
+                return (
+                  <div key={prob.id} className={`mission-prob-row${done ? ' is-done' : ''}`}>
+                    <button
+                      type="button"
+                      className="mission-check"
+                      onClick={() => toggleDailyMissionProblem(prob.id, todayKey)}
+                      aria-label={`Mark ${prob.title} done`}
+                    >
+                      {done ? '✓' : ''}
+                    </button>
+                    <div className="mission-prob-copy">
+                      <a href={prob.link} target="_blank" rel="noreferrer">{prob.title}</a>
+                      <small>{prob.difficulty}{hintLogged > 0 ? ` · Hint ${hintLogged}/4` : ''}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="mission-stuck-btn"
+                      onClick={() => openStuckHints(prob.id)}
+                    >
+                      Stuck?
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Revision Slot */}
+          <div className={`mission-slot${missionState.revision ? ' is-done' : ''}`}>
+            <div className="mission-slot-top">
+              <span className="mission-tag mission-tag--purple">REVISION</span>
+              <button
+                type="button"
+                className="mission-check"
+                onClick={() => toggleDailyMissionSlot('revision', todayKey)}
+                aria-label="Toggle revision done"
+              >
+                {missionState.revision ? '✓' : ''}
+              </button>
+            </div>
+            <strong>{dailyMission.revision?.title}</strong>
+            <small>{dailyMission.revision?.meta}</small>
+            <div className="mission-slot-actions">
+              {dailyMission.revision?.type === 'lesson' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    updateAppState({ activeLessonId: dailyMission.revision.id });
+                    navigate('/learn');
+                  }}
+                >
+                  Review Module
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => openStuckHints(dailyMission.revision?.id)}
+                >
+                  Recall Hints
+                </button>
+              )}
+              <button type="button" className="btn btn-secondary" onClick={handleWhatsAppShare}>
+                Share
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

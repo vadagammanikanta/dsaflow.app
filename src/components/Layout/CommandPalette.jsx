@@ -5,7 +5,8 @@ import { curriculum } from '../../../modules/learning/content_a2z';
 import { problems } from '../../../modules/arena/problems';
 
 const ROUTE_ITEMS = [
-  { id: 'r-dash', type: 'Page', title: 'Dashboard', subtitle: 'Overview, POTD & War Room', to: '/', keywords: 'home start overview' },
+  { id: 'r-dash', type: 'Page', title: 'Dashboard', subtitle: 'Continue button, Daily Mission & overview', to: '/', keywords: 'home start overview mission continue' },
+  { id: 'r-placement', type: 'New', title: '10-Min Placement Test', subtitle: 'Optional diagnostic to pick your starting module', to: '/placement', keywords: 'diagnostic level test start onboarding' },
   { id: 'r-speedrun', type: 'New', title: 'Pattern Speedrun', subtitle: '60-second pattern recognition game + X-Ray mode', to: '/speedrun', keywords: 'game timer xray quiz fast' },
   { id: 'r-battle', type: 'New', title: 'Complexity Battle', subtitle: 'O(N²) vs O(N log N) vs O(N) live race simulator', to: '/battle', keywords: 'big o race boss tle' },
   { id: 'r-roadmap', type: 'Page', title: 'Roadmap', subtitle: '7-phase structured DSA path', to: '/roadmap', keywords: 'plan phases path' },
@@ -43,6 +44,14 @@ export default function CommandPalette({ open, onClose }) {
 
   const allItems = useMemo(() => {
     const actions = [
+      {
+        id: 'act-stuck',
+        type: 'Action',
+        title: 'Stuck? Open Progressive Hints Drawer',
+        subtitle: '4-step offline hints (nudge → pattern → pseudocode → solution)',
+        keywords: 'stuck hint help solution nudge pseudocode',
+        action: () => window.dispatchEvent(new CustomEvent('dsaflow:open-stuck', { detail: { problemId: 'two-sum' } })),
+      },
       {
         id: 'act-theme',
         type: 'Action',
