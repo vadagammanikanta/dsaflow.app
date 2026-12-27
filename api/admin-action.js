@@ -1,33 +1,22 @@
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-
-function getAdminDb() {
-  if (getApps().length === 0) {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
-    initializeApp({ credential: cert(serviceAccount) });
-  }
-  return getFirestore();
-}
+import { isValidEmail, normalizeEmail } from '../shared/validation.js';
+import { sendTransactionalMemberEmail } from './_lib/email.js';
+import { getAdminDb, hasServiceAccount } from './_lib/firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight, verifyAdminRequest } from './_lib/http.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (handlePreflight(req, res, ['POST'])) return;
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-
-  // ── Security ──────────────────────────────────────────────────────────
-  const adminSecret = process.env.ADMIN_SECRET;
-  const { key, action, targetEmail, ticketId } = req.body;
-
-  if (!adminSecret || key !== adminSecret) {
-    return res.status(401).json({ error: 'Unauthorized. Invalid admin secret.' });
+  const authCheck = verifyAdminRequest(req);
+  if (!authCheck.authorized) {
+    return res.status(authCheck.status).json({ error: authCheck.error });
+  }
+  if (!hasServiceAccount()) {
+    return res.status(503).json({ error: 'FIREBASE_SERVICE_ACCOUNT env variable not set.' });
   }
 
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-    return res.status(500).json({ error: 'FIREBASE_SERVICE_ACCOUNT env variable not set.' });
-  }
+  const body = ensureObjectBody(req);
+  const { action, ticketId } = body;
+  const targetEmail = normalizeEmail(body.targetEmail || '');
 
   if (!action) {
     return res.status(400).json({ error: 'Missing action in request body.' });
@@ -37,55 +26,56 @@ export default async function handler(req, res) {
     const db = getAdminDb();
 
     if (action === 'MANUAL_UPGRADE') {
-      if (!targetEmail) {
-        return res.status(400).json({ error: 'Missing targetEmail in request body.' });
+      if (!isValidEmail(targetEmail)) {
+        return res.status(400).json({ error: 'A valid targetEmail is required.' });
       }
 
-      const usersRef = db.collection('users');
-      const snapshot = await usersRef.where('email', '==', targetEmail).get();
-
+      const snapshot = await db.collection('users').where('email', '==', targetEmail).limit(1).get();
       if (snapshot.empty) {
         return res.status(404).json({ error: 'User not found with the provided email.' });
       }
 
       const userDoc = snapshot.docs[0];
+      const now = Date.now();
       await userDoc.ref.update({
         isPaid: true,
         paymentId: 'MANUAL_UPGRADE_ADMIN',
-        paymentDate: new Date().toISOString()
+        paymentVerified: false, // Excluded from verified revenue ledger
+        paymentDate: now,
       });
 
-      // Trigger congratulations email asynchronously but awaited so the container doesn't shut down before completion.
-      try {
-        const userData = userDoc.data() || {};
-        const protocol = req.headers['x-forwarded-proto'] || 'http';
-        const emailUrl = `${protocol}://${req.headers.host}/api/send-email`;
-        
-        await fetch(emailUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: targetEmail,
-            name: userData.name || 'Valued Member',
-            whatsapp: userData.whatsapp || 'N/A',
-            paymentId: 'MANUAL_UPGRADE_ADMIN'
-          })
-        });
-        console.info(`[admin-action] Triggered congratulations email for manually upgraded user: ${targetEmail}`);
-      } catch (emailErr) {
-        console.error('[admin-action] Failed to trigger manual upgrade email:', emailErr);
-      }
+      await db.collection('admin_audit_logs').add({
+        action: 'MANUAL_UPGRADE',
+        targetUid: userDoc.id,
+        targetEmail,
+        ip: getClientIp(req),
+        createdAt: now,
+      });
 
-      return res.status(200).json({ success: true, message: `Successfully upgraded ${targetEmail} to lifetime premium.` });
+      const userData = userDoc.data() || {};
+      sendTransactionalMemberEmail({
+        email: targetEmail,
+        name: userData.name || 'Valued Member',
+        whatsapp: userData.whatsapp || 'N/A',
+        paymentId: 'MANUAL_UPGRADE_ADMIN',
+        type: 'premium',
+      }).catch(err => console.warn('[admin-action] Manual upgrade email warning:', err.message));
 
-    } else if (action === 'GET_SUPPORT_TICKETS') {
-      const ticketsRef = db.collection('support_tickets');
-      const snapshot = await ticketsRef.orderBy('createdAt', 'desc').get();
+      return res.status(200).json({
+        success: true,
+        message: `Successfully upgraded ${targetEmail} to lifetime premium (audit logged).`,
+      });
+    }
+
+    if (action === 'GET_SUPPORT_TICKETS') {
+      const limit = Math.min(Math.max(Number(body.limit) || 100, 1), 200);
+      const snapshot = await db.collection('support_tickets').orderBy('createdAt', 'desc').limit(limit).get();
       const tickets = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       return res.status(200).json({ success: true, tickets });
+    }
 
-    } else if (action === 'RESOLVE_SUPPORT_TICKET') {
-      if (!ticketId) {
+    if (action === 'RESOLVE_SUPPORT_TICKET') {
+      if (!ticketId || typeof ticketId !== 'string') {
         return res.status(400).json({ error: 'Missing ticketId in request body.' });
       }
 
@@ -95,15 +85,27 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: 'Ticket not found.' });
       }
 
-      await ticketRef.update({ status: 'resolved' });
-      return res.status(200).json({ success: true, message: `Successfully resolved ticket ${ticketId}.` });
+      const now = Date.now();
+      await ticketRef.update({ status: 'resolved', resolvedAt: now });
+      await db.collection('admin_audit_logs').add({
+        action: 'RESOLVE_SUPPORT_TICKET',
+        ticketId,
+        ip: getClientIp(req),
+        createdAt: now,
+      });
 
-    } else {
-      return res.status(400).json({ error: 'Unknown action specified.' });
+      return res.status(200).json({ success: true, message: `Successfully resolved ticket ${ticketId}.` });
     }
 
+    if (action === 'GET_AUDIT_LOGS') {
+      const snapshot = await db.collection('admin_audit_logs').orderBy('createdAt', 'desc').limit(50).get();
+      const logs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return res.status(200).json({ success: true, logs });
+    }
+
+    return res.status(400).json({ error: 'Unknown action specified.' });
   } catch (err) {
-    console.error('[admin-action] Firestore error:', err);
+    console.error('[admin-action] Error:', err.message);
     return res.status(500).json({ error: `Firestore error: ${err.message}` });
   }
 }

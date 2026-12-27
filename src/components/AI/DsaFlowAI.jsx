@@ -1,5 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { SafeMarkdown } from '../../services/markdown.jsx';
+import { apiFetch } from '../../services/apiClient.js';
+import { readScopedJson, writeScopedJson, readScopedString, writeScopedString, removeScopedKey, STORAGE_KEYS } from '../../services/storage.js';
 
 /* ── Suggested Prompt Categories ── */
 const PROMPT_CATEGORIES = [
@@ -51,6 +55,13 @@ const PROMPT_CATEGORIES = [
 
 const ALL_PROMPTS = PROMPT_CATEGORIES.flatMap(c => c.prompts);
 
+const AI_MODES = [
+  { id: 'tutor', label: 'Full Tutor', desc: 'Approach → Steps → Code → Big-O' },
+  { id: 'intuition', label: '2 AM Intuition', desc: 'Analogy & pattern clue — zero code spoilers' },
+  { id: 'socratic', label: 'Socratic Hints', desc: 'One surgical hint at a time' },
+  { id: 'surgical_diff', label: 'Surgical Diff', desc: 'Exact bug line + minimal counterexample' },
+];
+
 /* ── Copy to Clipboard Hook ── */
 function useCopy() {
   const [copied, setCopied] = useState(false);
@@ -62,40 +73,7 @@ function useCopy() {
   return [copied, copy];
 }
 
-/* ── Escape HTML ── */
-const escapeHtml = (str) =>
-  str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/* ── Format markdown-like content ── */
-function formatContent(text) {
-  // Code blocks
-  text = text.replace(/```(\w+)?\n?([\s\S]*?)```/g, (_, lang, code) => {
-    const safeCode = escapeHtml(code.trim());
-    const langLabel = lang || 'code';
-    return `<div class="ai-code-block"><div class="ai-code-header"><span class="ai-code-lang">${langLabel}</span><button class="ai-copy-code-btn" data-code="${encodeURIComponent(code.trim())}" title="Copy code">⧉ Copy</button></div><pre><code>${safeCode}</code></pre></div>`;
-  });
-  // Inline code
-  text = text.replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>');
-  // Bold
-  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  // Italic
-  text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
-  // Headers
-  text = text.replace(/^### (.+)$/gm, '<h4 class="ai-msg-h4">$1</h4>');
-  text = text.replace(/^## (.+)$/gm, '<h3 class="ai-msg-h3">$1</h3>');
-  text = text.replace(/^# (.+)$/gm, '<h2 class="ai-msg-h2">$1</h2>');
-  // Bullet lists
-  text = text.replace(/^[\-\*] (.+)$/gm, '<li>$1</li>');
-  text = text.replace(/(<li>.*<\/li>(\n)?)+/g, '<ul class="ai-msg-ul">$&</ul>');
-  // Numbered lists
-  text = text.replace(/^\d+\. (.+)$/gm, '<li class="ai-msg-li-num">$1</li>');
-  // Horizontal rule
-  text = text.replace(/^---$/gm, '<hr class="ai-msg-hr"/>');
-  // Line breaks
-  text = text.replace(/\n\n/g, '</p><p class="ai-msg-p">');
-  text = text.replace(/\n/g, '<br/>');
-  return `<p class="ai-msg-p">${text}</p>`;
-}
+/* ── Safe Markdown Rendering handled by <SafeMarkdown /> (no dangerouslySetInnerHTML) ── */
 
 /* ── Typing Indicator ── */
 function TypingIndicator() {
@@ -118,27 +96,6 @@ function TypingIndicator() {
 function MessageBubble({ msg, msgIndex, speakingMsgId, onSpeakToggle }) {
   const isUser = msg.role === 'user';
   const [copied, copy] = useCopy();
-  const bubbleRef = useRef(null);
-
-  // Attach copy handlers to dynamically injected copy buttons
-  useEffect(() => {
-    if (!bubbleRef.current) return;
-    const btns = bubbleRef.current.querySelectorAll('.ai-copy-code-btn');
-    btns.forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const code = decodeURIComponent(btn.dataset.code);
-        navigator.clipboard.writeText(code).catch(() => {});
-        btn.textContent = '✓ Copied!';
-        btn.classList.add('ai-copy-code-btn--copied');
-        setTimeout(() => {
-          btn.textContent = '⧉ Copy';
-          btn.classList.remove('ai-copy-code-btn--copied');
-        }, 2000);
-      };
-    });
-  });
-
   const isSpeaking = speakingMsgId === msgIndex;
 
   return (
@@ -152,11 +109,9 @@ function MessageBubble({ msg, msgIndex, speakingMsgId, onSpeakToggle }) {
         {isUser ? (
           <p style={{ margin: 0 }}>{msg.content}</p>
         ) : (
-          <div
-            ref={bubbleRef}
-            className="ai-message-content"
-            dangerouslySetInnerHTML={{ __html: formatContent(msg.content) }}
-          />
+          <div className="ai-message-content">
+            <SafeMarkdown content={msg.content} />
+          </div>
         )}
         {!isUser && (
           <div className="ai-message-actions" style={{ display: 'flex', gap: '6px' }}>
@@ -217,23 +172,10 @@ function StatsBar({ messageCount }) {
   );
 }
 
-/* ── Main Component ── */
-export default function DsaFlowAI() {
-  const { checkNightOwlBadge } = useApp();
-
-  useEffect(() => {
-    checkNightOwlBadge();
-  }, [checkNightOwlBadge]);
-
-  const [messages, setMessages] = useState(() => {
-    const saved = localStorage.getItem('dsaflow_ai_history');
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
-    }
-    return [
-      {
-        role: 'assistant',
-        content: `👋 Hey there! I'm **dsaflow.app AI** — your personal DSA tutor, powered by Groq.
+const DEFAULT_AI_WELCOME = [
+  {
+    role: 'assistant',
+    content: `👋 Hey there! I'm **dsaflow.app AI** — your personal DSA tutor, powered by Groq.
 
 I can help you with:
 - 🧠 **Solving** any DSA problem with step-by-step explanations
@@ -242,39 +184,60 @@ I can help you with:
 - 📊 **Analyzing** time & space complexity
 - 🏆 **Preparing** for FAANG & placement interviews
 
-Ask me anything about DSA — let's crack those placements! 🚀`
-      }
-    ];
-  });
+Ask me anything about DSA — let's crack those placements! 🚀`,
+  },
+];
+
+/* ── Main Component ── */
+export default function DsaFlowAI() {
+  const { checkNightOwlBadge } = useApp();
+  const { user } = useAuth();
+  const uid = user?.uid || null;
 
   useEffect(() => {
-    localStorage.setItem('dsaflow_ai_history', JSON.stringify(messages));
-  }, [messages]);
+    checkNightOwlBadge();
+  }, [checkNightOwlBadge]);
 
-  const [customApiKey, setCustomApiKey] = useState(() => {
-    return localStorage.getItem('dsaflow_custom_api_key') || '';
-  });
-  const [tempKey, setTempKey] = useState(() => {
-    return localStorage.getItem('dsaflow_custom_api_key') || '';
-  });
-  const [isKeyActive, setIsKeyActive] = useState(() => {
-    return !!localStorage.getItem('dsaflow_custom_api_key');
-  });
+  const [messages, setMessages] = useState(() =>
+    readScopedJson(STORAGE_KEYS.AI_HISTORY, uid, DEFAULT_AI_WELCOME)
+  );
+  const [customApiKey, setCustomApiKey] = useState(() =>
+    readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '')
+  );
+  const [tempKey, setTempKey] = useState(() =>
+    readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '')
+  );
+  const [isKeyActive, setIsKeyActive] = useState(() =>
+    Boolean(readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, ''))
+  );
+
+  // Switch isolated history & custom key whenever authenticated UID changes
+  useEffect(() => {
+    setMessages(readScopedJson(STORAGE_KEYS.AI_HISTORY, uid, DEFAULT_AI_WELCOME));
+    const scopedKey = readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '');
+    setCustomApiKey(scopedKey);
+    setTempKey(scopedKey);
+    setIsKeyActive(Boolean(scopedKey));
+  }, [uid]);
+
+  useEffect(() => {
+    writeScopedJson(STORAGE_KEYS.AI_HISTORY, uid, messages);
+  }, [messages, uid]);
 
   const handleActivateKey = () => {
     const key = tempKey.trim();
     if (!key) return;
     setCustomApiKey(key);
     setIsKeyActive(true);
-    localStorage.setItem('dsaflow_custom_api_key', key);
-    alert('Grok Unlimited AI Activated! 🎉');
+    writeScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, key);
+    alert('Groq Unlimited AI Activated! 🎉');
   };
 
   const handleDeactivateKey = () => {
     setCustomApiKey('');
     setTempKey('');
     setIsKeyActive(false);
-    localStorage.removeItem('dsaflow_custom_api_key');
+    removeScopedKey(STORAGE_KEYS.AI_CUSTOM_KEY, uid);
   };
 
   const [input, setInput] = useState('');
@@ -282,6 +245,7 @@ Ask me anything about DSA — let's crack those placements! 🚀`
   const [activeCategory, setActiveCategory] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mockMode, setMockMode] = useState(false); // Mock interview mode
+  const [tutorMode, setTutorMode] = useState('tutor');
   const [mockScore, setMockScore] = useState(null);
   
   // Speech States
@@ -441,10 +405,6 @@ Ask me anything about DSA — let's crack those placements! 🚀`
     setLoading(true);
 
     try {
-      const systemContext = mockMode
-        ? 'You are a strict but fair technical interviewer at a top tech company. The user is answering DSA interview questions. Evaluate their answer, give feedback, a score out of 10, then ask the next interview question. Focus on algorithms, data structures, time/space complexity, and real interview scenarios. Be concise but thorough.'
-        : undefined;
-
       const historyToSend = newMessages.slice(-20).map(m => ({
         role: m.role === 'assistant' ? 'assistant' : 'user',
         content: m.content
@@ -452,13 +412,12 @@ Ask me anything about DSA — let's crack those placements! 🚀`
 
       let replyText = '';
 
-      const res = await fetch('/api/ai-chat', {
+      const res = await apiFetch('/api/ai-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: historyToSend,
+          mode: mockMode ? 'mock_interview' : tutorMode,
           customApiKey: customApiKey.trim() || undefined,
-          ...(systemContext ? { systemOverride: systemContext } : {})
         })
       });
       const data = await res.json();
@@ -517,7 +476,7 @@ Ask me anything about DSA — let's crack those placements! 🚀`
       {sidebarOpen && <div className="aipage-overlay" onClick={() => setSidebarOpen(false)} />}
 
       {/* ── Sidebar ── */}
-      <aside className={`aipage-sidebar ${sidebarOpen ? 'aipage-sidebar--open' : ''}`}>
+      <div className={`aipage-sidebar ${sidebarOpen ? 'aipage-sidebar--open' : ''}`} role="complementary" aria-label="AI Tutor controls">
         <div className="aisidebar-brand">
           <div className="aisidebar-logo">✦</div>
           <div>
@@ -632,10 +591,10 @@ Ask me anything about DSA — let's crack those placements! 🚀`
             ⏹ End Mock Interview
           </button>
         )}
-      </aside>
+      </div>
 
       {/* ── Main Chat Panel ── */}
-      <main className="aipage-main">
+      <section className="aipage-main" aria-label="AI Tutor conversation">
 
         {/* ── Top Header Bar ── */}
         <div className="ai-topbar">
@@ -678,67 +637,91 @@ Ask me anything about DSA — let's crack those placements! 🚀`
           </button>
         </div>
 
-        {/* ── Welcome Banner (shows only at start) ── */}
-        {messages.length <= 1 && !mockMode && (
-          <div className="ai-welcome-banner">
-            <div className="ai-welcome-glyph">✦</div>
-            <h2 className="ai-welcome-heading">Your Personal DSA Tutor</h2>
-            <p className="ai-welcome-sub">Powered by Groq · Specialized in algorithms, data structures &amp; placement prep</p>
-            <StatsBar messageCount={messages.length} />
-          </div>
-        )}
-        {mockMode && (
-          <div style={{ background: 'rgba(244,63,94,0.06)', border: '1px solid rgba(244,63,94,0.25)', borderRadius: '10px', padding: '10px 16px', margin: '12px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '1.2rem' }}>🎯</span>
-            <div>
-              <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700, color: '#f87171' }}>Mock Interview Mode Active</p>
-              <p style={{ margin: 0, fontSize: '0.72rem', color: '#94a3b8' }}>Answer questions as if in a real interview. AI will score each response.</p>
-            </div>
-          </div>
-        )}
-
-        {/* ── Category Tabs + Suggestions (only at start) ── */}
-        {messages.length <= 1 && (
-          <div className="ai-prompt-section">
-            <div className="ai-category-tabs">
-              {PROMPT_CATEGORIES.map((cat, i) => (
-                <button
-                  key={i}
-                  className={`ai-cat-tab ai-cat-tab--${cat.color} ${activeCategory === i ? 'ai-cat-tab--active' : ''}`}
-                  onClick={() => setActiveCategory(i)}
-                >
-                  {cat.icon} {cat.label}
-                </button>
-              ))}
-            </div>
-            <div className="ai-suggestions-grid">
-              {PROMPT_CATEGORIES[activeCategory].prompts.map((prompt, i) => (
-                <button
-                  key={i}
-                  className={`ai-suggestion-chip ai-suggestion-chip--${PROMPT_CATEGORIES[activeCategory].color}`}
-                  onClick={() => sendMessage(prompt)}
-                >
-                  <span className="ai-chip-arrow">→</span>
-                  {prompt}
-                </button>
-              ))}
-            </div>
+        {/* ── One-Click Tutor Personality Mode Strip ── */}
+        {!mockMode && (
+          <div className="ai-mode-strip" role="tablist" aria-label="AI Tutor Mode">
+            {AI_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={tutorMode === m.id}
+                className={`ai-mode-pill${tutorMode === m.id ? ' is-active' : ''}`}
+                onClick={() => setTutorMode(m.id)}
+                title={m.desc}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
         )}
 
-        {/* ── Messages ── */}
-        <div className="ai-chat-messages" ref={messagesRef}>
-          {messages.map((msg, i) => (
-            <MessageBubble 
-              key={i} 
-              msg={msg} 
-              msgIndex={i}
-              speakingMsgId={speakingMsgId}
-              onSpeakToggle={toggleSpeakMessage}
-            />
-          ))}
-          {loading && <TypingIndicator />}
-          <div ref={bottomRef} />
+        {/* ── Scrollable Conversation Stage ── */}
+        <div className="ai-scroll-stage">
+          <div className="ai-scroll-inner">
+            {/* ── Welcome Banner (shows only at start) ── */}
+            {messages.length <= 1 && !mockMode && (
+              <div className="ai-welcome-banner">
+                <div className="ai-welcome-glyph">✦</div>
+                <h2 className="ai-welcome-heading">Your Personal DSA Tutor</h2>
+                <p className="ai-welcome-sub">Powered by Groq · Algorithms, data structures &amp; placement prep</p>
+                <StatsBar messageCount={messages.length} />
+              </div>
+            )}
+            {mockMode && (
+              <div style={{ background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.28)', borderRadius: '12px', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '1.2rem' }}>🎯</span>
+                <div>
+                  <p style={{ margin: 0, fontSize: '0.84rem', fontWeight: 700, color: '#f87171' }}>Mock Interview Mode Active</p>
+                  <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Answer questions as if in a real interview. AI will score each response.</p>
+                </div>
+              </div>
+            )}
+
+            {/* ── Category Tabs + Suggestions (only at start) ── */}
+            {messages.length <= 1 && (
+              <div className="ai-prompt-section">
+                <div className="ai-category-tabs">
+                  {PROMPT_CATEGORIES.map((cat, i) => (
+                    <button
+                      key={i}
+                      className={`ai-cat-tab ai-cat-tab--${cat.color} ${activeCategory === i ? 'ai-cat-tab--active' : ''}`}
+                      onClick={() => setActiveCategory(i)}
+                    >
+                      {cat.icon} {cat.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="ai-suggestions-grid">
+                  {PROMPT_CATEGORIES[activeCategory].prompts.map((prompt, i) => (
+                    <button
+                      key={i}
+                      className={`ai-suggestion-chip ai-suggestion-chip--${PROMPT_CATEGORIES[activeCategory].color}`}
+                      onClick={() => sendMessage(prompt)}
+                    >
+                      <span className="ai-chip-arrow">→</span>
+                      <span>{prompt}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── Messages ── */}
+            <div className="ai-chat-messages" ref={messagesRef}>
+              {messages.map((msg, i) => (
+                <MessageBubble
+                  key={i}
+                  msg={msg}
+                  msgIndex={i}
+                  speakingMsgId={speakingMsgId}
+                  onSpeakToggle={toggleSpeakMessage}
+                />
+              ))}
+              {loading && <TypingIndicator />}
+              <div ref={bottomRef} />
+            </div>
+          </div>
         </div>
 
         {/* ── Input Area ── */}
@@ -805,7 +788,7 @@ Ask me anything about DSA — let's crack those placements! 🚀`
             <span>Specialized in DSA · algorithms · placement prep</span>
           </div>
         </div>
-      </main>
+      </section>
     </div>
   );
 }

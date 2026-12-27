@@ -3,23 +3,29 @@ import Editor from '@monaco-editor/react';
 import ComplexityPlotter, { analyzeCodeComplexityLocally } from '../Visualizer/ComplexityPlotter';
 import { problems } from '../../../modules/arena/problems';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { SafeMarkdown } from '../../services/markdown.jsx';
+import { apiFetch } from '../../services/apiClient.js';
+import { readScopedJson, writeScopedJson, readScopedString, STORAGE_KEYS } from '../../services/storage.js';
 
 export default function Arena() {
   const { appState, updateAppState } = useApp();
-  
-  // State for all problems including local storage imports
+  const { user } = useAuth();
+  const uid = user?.uid || null;
+
+  // UID-scoped imported problems combined with built-in public catalog
   const [allProblems, setAllProblems] = useState(() => {
-    const saved = localStorage.getItem('dsaflow_imported_problems');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        return [...problems, ...parsed];
-      } catch (e) {
-        console.error('Failed to parse imported problems:', e);
-      }
-    }
-    return problems;
+    const imported = readScopedJson(STORAGE_KEYS.IMPORTED_PROBLEMS, uid, []);
+    return [...problems, ...(Array.isArray(imported) ? imported : [])];
   });
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const imported = readScopedJson(STORAGE_KEYS.IMPORTED_PROBLEMS, uid, []);
+      setAllProblems([...problems, ...(Array.isArray(imported) ? imported : [])]);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [uid]);
 
   const [activeProblemId, setActiveProblemId] = useState(allProblems[0].id);
   const [code, setCode] = useState('');
@@ -30,6 +36,7 @@ export default function Arena() {
   const [explainResult, setExplainResult] = useState('');
   const [explainLoading, setExplainLoading] = useState(false);
   const [showExplain, setShowExplain] = useState(false);
+  const [celebrateBurst, setCelebrateBurst] = useState(false);
 
   // Complexity State hooks
   const [complexityResult, setComplexityResult] = useState({
@@ -50,13 +57,12 @@ export default function Arena() {
     if (!codeToAnalyze) return;
     setIsAnalyzing(true);
     try {
-      const response = await fetch('/api/ai-chat', {
+      const response = await apiFetch('/api/ai-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: codeToAnalyze,
           language: appState.selectedLanguage,
-          customApiKey: localStorage.getItem('dsaflow_groq_key') || ''
+          customApiKey: readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '')
         })
       });
       if (!response.ok) {
@@ -134,17 +140,11 @@ export default function Arena() {
   };
 
   useEffect(() => {
-    if (activeProblem) {
+    if (!activeProblem) return;
+    const id = setTimeout(() => {
       setCode(activeProblem.starterCode[appState.selectedLanguage] || '');
-      if (descRef.current) {
-        descRef.current.innerHTML = activeProblem.content
-          .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-          .replace(/^### (.*$)/gim, '<h3>$1</h3>')
-          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-          .replace(/`(.*?)`/g, '<code>$1</code>')
-          .replace(/\n/g, '<br>');
-      }
-    }
+    }, 0);
+    return () => clearTimeout(id);
   }, [activeProblem, appState.selectedLanguage]);
 
   const handleImportProblem = async (e) => {
@@ -153,26 +153,21 @@ export default function Arena() {
     setImportLoading(true);
     setImportError('');
     try {
-      const res = await fetch('/api/import-problem', {
+      const res = await apiFetch('/api/import-problem', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: importUrl.trim() })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to import problem.');
-      
+
       const newProblem = data.problem;
       if (allProblems.some(p => p.id === newProblem.id)) {
         throw new Error('Problem is already imported or exists.');
       }
-      
-      const importedSaved = localStorage.getItem('dsaflow_imported_problems');
-      let importedList = [];
-      if (importedSaved) {
-        try { importedList = JSON.parse(importedSaved); } catch(e){}
-      }
-      importedList.push(newProblem);
-      localStorage.setItem('dsaflow_imported_problems', JSON.stringify(importedList));
+
+      const importedList = readScopedJson(STORAGE_KEYS.IMPORTED_PROBLEMS, uid, []);
+      const nextList = [...(Array.isArray(importedList) ? importedList : []), newProblem];
+      writeScopedJson(STORAGE_KEYS.IMPORTED_PROBLEMS, uid, nextList);
 
       setAllProblems(prev => [...prev, newProblem]);
       setActiveProblemId(newProblem.id);
@@ -196,19 +191,17 @@ export default function Arena() {
     if (runTab === 'custominput' && customInput.trim().length > 0) {
       setOutput('⏳ Running with custom input...');
       try {
-        const res = await fetch('/api/execute', {
+        const res = await apiFetch('/api/execute', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             language: appState.selectedLanguage,
             code: code,
-            driver: activeProblem.drivers[appState.selectedLanguage],
+            driver: activeProblem.drivers?.[appState.selectedLanguage] || '',
             stdin: customInput
           })
         });
-        
+
         const data = await res.json();
-        
         if (data.success) {
           setOutput(`Custom Input Run: ✅ Success\n\nOutput:\n${data.output}`);
         } else {
@@ -222,43 +215,84 @@ export default function Arena() {
       return;
     }
 
-    // Default: Run standard test cases
-    setOutput('⏳ Running test cases...');
-    
+    // Built-in problems use authoritative server-side judging (evaluates public + hidden cases).
+    const isBuiltIn = problems.some(p => p.id === activeProblem.id);
+    if (isBuiltIn) {
+      setOutput('⏳ Judging against public and hidden test cases...');
+      try {
+        const res = await apiFetch('/api/judge', {
+          method: 'POST',
+          body: JSON.stringify({
+            problemId: activeProblem.id,
+            language: appState.selectedLanguage,
+            code,
+            includeHidden: true,
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Judging failed.');
+
+        if (data.compilationError) {
+          setOutput(`❌ Compilation Error\n\n${data.compilationError}`);
+          return;
+        }
+
+        const lines = (data.public?.results || []).map((tc) =>
+          tc.passed
+            ? `Public Case ${tc.caseNumber}: ✅ Passed`
+            : `Public Case ${tc.caseNumber}: ❌ ${tc.status}\n\nInput:\n${tc.input}\n\nExpected:\n${tc.expectedOutput}\n\nGot:\n${tc.actualOutput || tc.error}`
+        );
+
+        const hiddenSummary = data.hidden?.total > 0
+          ? `Hidden Tests: ${data.hidden.passed} / ${data.hidden.total} passed`
+          : '';
+        const header = data.allPassed
+          ? `✅ Accepted (${data.passedCount}/${data.totalCount} test cases passed)`
+          : `❌ ${data.status} (${data.passedCount}/${data.totalCount} test cases passed)`;
+
+        if (data.allPassed) {
+          setCelebrateBurst(true);
+          setTimeout(() => setCelebrateBurst(false), 2400);
+        }
+
+        setOutput([header, hiddenSummary, ...lines].filter(Boolean).join('\n\n════════════════════════════════\n\n'));
+      } catch (err) {
+        setOutput(`Judging failed: ${err.message}`);
+      } finally {
+        setIsRunning(false);
+      }
+      return;
+    }
+
+    // Custom imported (AI-drafted) problems run their local driver/test cases directly
+    setOutput('⏳ Running imported problem test cases (draft)...');
     try {
       const results = [];
-      const publicCases = activeProblem.testCases.filter(tc => !tc.isHidden);
-      
-      for (let i = 0; i < publicCases.length; i++) {
-        const tc = publicCases[i];
-        const res = await fetch('/api/execute', {
+      const cases = activeProblem.testCases || [];
+      for (let i = 0; i < cases.length; i++) {
+        const tc = cases[i];
+        const res = await apiFetch('/api/execute', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             language: appState.selectedLanguage,
-            code: code,
-            driver: activeProblem.drivers[appState.selectedLanguage],
+            code,
+            driver: activeProblem.drivers?.[appState.selectedLanguage] || '',
             stdin: tc.input
           })
         });
-        
         const data = await res.json();
-        
         if (!data.success) {
-          results.push(`Test Case ${i+1}: ❌ Error\n${data.error || data.stderr || ''}`);
+          results.push(`Test Case ${i + 1}: ❌ Error\n${data.error || data.stderr || ''}`);
           continue;
         }
-
         const outStr = (data.output || '').trim();
-        const expStr = tc.expectedOutput.trim();
-        
-        if (outStr === expStr) {
-          results.push(`Test Case ${i+1}: ✅ Passed`);
-        } else {
-          results.push(`Test Case ${i+1}: ❌ Failed\n\nInput:\n${tc.input}\n\nExpected:\n${expStr}\n\nGot:\n${outStr}`);
-        }
+        const expStr = String(tc.expectedOutput || '').trim();
+        results.push(
+          outStr === expStr
+            ? `Test Case ${i + 1}: ✅ Passed`
+            : `Test Case ${i + 1}: ❌ Failed\n\nInput:\n${tc.input}\n\nExpected:\n${expStr}\n\nGot:\n${outStr}`
+        );
       }
-      
       setOutput(results.join('\n\n════════════════════════════════\n\n'));
     } catch (err) {
       setOutput(`Execution failed: ${err.message}`);
@@ -293,6 +327,22 @@ export default function Arena() {
 
   return (
     <div className="arena-workspace" ref={containerRef}>
+      {celebrateBurst && (
+        <div className="arena-celebrate" aria-live="polite">
+          <div className="arena-confetti" aria-hidden="true">
+            {Array.from({ length: 18 }).map((_, idx) => (
+              <span
+                key={idx}
+                className="arena-confetti-piece"
+                style={{ '--idx': idx, '--angle': `${idx * 20}deg` }}
+              />
+            ))}
+          </div>
+          <div className="arena-celebrate-pill">
+            Accepted · All Public &amp; Hidden Tests Passed!
+          </div>
+        </div>
+      )}
       
       {/* Left Pane: Problem Description */}
       <div className="arena-left-pane" style={{ width: `${leftWidth}px`, flex: '0 0 auto' }}>
@@ -348,11 +398,18 @@ export default function Arena() {
           )}
         </form>
 
-        <div 
-          ref={descRef} 
-          className="problem-content" 
+        <div
+          ref={descRef}
+          className="problem-content"
           style={{ color: 'var(--text-secondary)', padding: '20px', overflowY: 'auto' }}
-        />
+        >
+          {activeProblem?.source === 'ai-generated-unverified' && (
+            <div style={{ marginBottom: '12px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#fbbf24', fontSize: '0.75rem' }}>
+              AI-generated draft problem — verify constraints and expected outputs carefully.
+            </div>
+          )}
+          <SafeMarkdown content={activeProblem?.content || ''} />
+        </div>
       </div>
 
       {/* Resize Handle 1 (Horizontal) */}

@@ -4,7 +4,10 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { curriculum } from '../../../modules/learning/content_a2z';
 import ShareCard from '../Layout/ShareCard';
+import HeroFlowConsole from './HeroFlowConsole';
+import ProofCardModal from './ProofCardModal';
 import { getTodayPOTD, BADGES, getWeekKey } from '../../context/AppContext';
+import { todayStr, msUntilNextLocalMidnight } from '../../../shared/dates.js';
 
 const QUOTES = [
   { text: "An algorithm must be seen to be believed.", author: "Donald Knuth" },
@@ -22,21 +25,21 @@ const todayQuote = QUOTES[new Date().getDate() % QUOTES.length];
 
 const STREAK_MILESTONES = [3, 7, 14, 30];
 
-function usePOTDCountdown() {
-  const [secs, setSecs] = useState(() => {
-    const now = new Date();
-    const midnight = new Date(now);
-    midnight.setHours(24, 0, 0, 0);
-    return Math.floor((midnight - now) / 1000);
-  });
+function usePOTDClock() {
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setSecs(s => Math.max(0, s - 1)), 1000);
+    const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+  const secs = Math.floor(msUntilNextLocalMidnight(now) / 1000);
   const h = String(Math.floor(secs / 3600)).padStart(2, '0');
   const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
   const s = String(secs % 60).padStart(2, '0');
-  return `${h}:${m}:${s}`;
+  return {
+    countdown: `${h}:${m}:${s}`,
+    todayKey: todayStr(now),
+    now,
+  };
 }
 
 export default function Dashboard() {
@@ -46,17 +49,18 @@ export default function Dashboard() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [pickedDate, setPickedDate] = useState(appState.interviewDate || '');
   const [shareCard, setShareCard] = useState(null);
+  const [showProofCard, setShowProofCard] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [badgeToast, setBadgeToast] = useState(null);
   const [sharedMilestones] = useState(() => {
     try { return JSON.parse(localStorage.getItem('dsaflow_shared_milestones') || '[]'); } catch { return []; }
   });
   const [notifAsked, setNotifAsked] = useState(() => localStorage.getItem('dsaflow_notif_asked') === '1');
 
-  const potdCountdown = usePOTDCountdown();
-  const todayPOTD = getTodayPOTD();
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const { countdown: potdCountdown, todayKey, now: clockNow } = usePOTDClock();
+  const todayPOTD = getTodayPOTD(clockNow);
   const potdSolvedToday = appState.potdSolved?.[todayKey] === todayPOTD.id;
-  const currentWeekKey = getWeekKey();
+  const currentWeekKey = getWeekKey(clockNow);
   const currentWeeklyScore = appState.weeklyScores?.[currentWeekKey] || { problems: 0, modules: 0, streak: 0 };
 
   // Badge toast
@@ -65,11 +69,15 @@ export default function Dashboard() {
       const badgeId = appState.newBadges[0];
       const badge = BADGES.find(b => b.id === badgeId);
       if (badge) {
-        setBadgeToast(badge);
-        setTimeout(() => { setBadgeToast(null); clearNewBadges(); }, 5000);
+        const showTimer = setTimeout(() => setBadgeToast(badge), 0);
+        const hideTimer = setTimeout(() => { setBadgeToast(null); clearNewBadges(); }, 5000);
+        return () => {
+          clearTimeout(showTimer);
+          clearTimeout(hideTimer);
+        };
       }
     }
-  }, [appState.newBadges]);
+  }, [appState.newBadges, clearNewBadges]);
 
   // Push notification permission prompt (after day 2)
   useEffect(() => {
@@ -90,9 +98,9 @@ export default function Dashboard() {
   // Streak reminder push notification on load
   useEffect(() => {
     if ('Notification' in window && Notification.permission === 'granted') {
-      const todayKey = new Date().toISOString().slice(0, 10);
-      const potdSolvedToday = appState.potdSolved?.[todayKey];
-      if (!potdSolvedToday) {
+      const localTodayKey = todayStr();
+      const solvedToday = appState.potdSolved?.[localTodayKey];
+      if (!solvedToday) {
         setTimeout(() => {
           new Notification('dsaflow.app 🔥', {
             body: `Don't lose your ${appState.dayStreak || 1}-day streak! Solve today's Problem of the Day now! ⚡`,
@@ -175,25 +183,173 @@ export default function Dashboard() {
         <ShareCard type={shareCard.type} value={shareCard.value} userName={user?.name || user?.displayName || ''} onClose={() => setShareCard(null)} />
       )}
 
+      {/* Verified Progress Proof Card Modal */}
+      {showProofCard && (
+        <ProofCardModal
+          userName={user?.name || user?.displayName || ''}
+          completedLessons={appState.completedLessons}
+          dayStreak={dayStreak}
+          problemsSolved={problemsSolved}
+          potdStreak={appState.potdStreak || 0}
+          onClose={() => setShowProofCard(false)}
+        />
+      )}
+
       {/* Welcome Hero Banner */}
-      <div className="card welcome-hero">
-        <div className="hero-badge">
-          🚀 {isPremium ? 'Premium Account Active' : 'Placement Ready • Free Trial Active'}
-        </div>
-        <h1>Master DSA with <span className="gradient-text">dsaflow.app</span></h1>
-        <p className="hero-quote" style={{ fontSize: '0.87rem', color: 'var(--text-muted)', fontStyle: 'italic', marginBottom: '16px' }}>
-          "{todayQuote.text}" — <strong style={{ fontStyle: 'normal' }}>{todayQuote.author}</strong>
-        </p>
-        <p>The most comprehensive, interactive DSA platform built for cracking FAANG, product-based &amp; service-based company interviews.</p>
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '16px' }}>
-          <button className="btn btn-accent" onClick={() => navigate('/roadmap')}>🗺️ Roadmap</button>
-          <button className="btn btn-primary" onClick={() => navigate('/learn')}>📖 Learn</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/patterns')}>🧩 Patterns</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/planner')}>📅 Planner</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/leaderboard')}>🏆 Leaderboard</button>
-          <button className="btn" style={{ background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', border: 'none' }} onClick={handleWhatsAppShare}>📤 Share</button>
+      <div
+        className="card welcome-hero"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+          e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+        }}
+      >
+        <div className="hero-grid-overlay" aria-hidden="true" />
+        <div className="hero-spotlight" aria-hidden="true" />
+        <div className="hero-ambient hero-ambient-amber" aria-hidden="true" />
+        <div className="hero-ambient hero-ambient-purple" aria-hidden="true" />
+
+        <div className="hero-layout">
+          {/* Left: High-Impact Copy & Actions */}
+          <div className="hero-copy">
+            <div className="hero-status-row">
+              <span className="hero-badge">
+                <span className={`hero-status-dot${isPremium ? ' is-premium' : ''}`} />
+                {isPremium ? 'Premium Account Active' : 'Placement Ready • Free Trial'}
+              </span>
+              <span className="hero-tagline-chip">Don&apos;t just solve. See through it.</span>
+              <button
+                type="button"
+                className={`hero-focus-toggle${focusMode ? ' is-on' : ''}`}
+                onClick={() => setFocusMode((f) => !f)}
+                title="Hide secondary widgets and focus on today's 3 highest-ROI tasks"
+              >
+                {focusMode ? 'Exit Focus Mode' : 'Focus Mode'}
+              </button>
+            </div>
+
+            <h1 className="hero-headline">
+              <span className="hero-headline-line">Every coder starts stuck.</span>
+              <span className="hero-headline-line hero-gradient-animated">Not every coder stays there.</span>
+            </h1>
+
+            <p className="hero-lead">
+              <strong>Stop collecting problems. Start cracking them.</strong> Placement drive next month? Dream company on your wishlist? Follow the roadmap, spot the pattern once, stay honest with your planner, and stay hungry on the leaderboard.
+            </p>
+
+            <div className="hero-actions">
+              <button className="btn btn-primary hero-cta-primary" onClick={() => navigate('/learn')}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+                Start Learning
+                <svg className="hero-cta-arrow" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+              </button>
+              <button className="btn btn-secondary" onClick={() => navigate('/roadmap')}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>
+                Roadmap
+              </button>
+              <button className="btn btn-secondary" onClick={() => navigate('/patterns')}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+                Patterns
+              </button>
+              <button className="btn btn-secondary" onClick={() => navigate('/planner')}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                Planner
+              </button>
+              <button className="btn btn-secondary" onClick={() => setShowProofCard(true)}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20V10M18 20V4M6 20v-4" /></svg>
+                Proof Card
+              </button>
+              <button className="btn btn-secondary" onClick={handleWhatsAppShare}>
+                <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
+                Share
+              </button>
+            </div>
+
+            <div className="hero-quote-strip">
+              <span className="hero-quote-bar" aria-hidden="true" />
+              <span className="hero-quote-text">
+                &ldquo;{todayQuote.text}&rdquo; <strong>— {todayQuote.author}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Right: Interactive Flow Preview Console */}
+          <HeroFlowConsole
+            completedCount={completedCount}
+            totalModules={curriculum.length}
+            dayStreak={dayStreak}
+            problemsSolved={problemsSolved}
+          />
         </div>
       </div>
+
+      {/* ── Power Arcade Launch Strip (or Focus War Room) ── */}
+      {focusMode ? (
+        <div className="card warroom-strip">
+          <div className="warroom-header">
+            <div>
+              <span className="proof-eyebrow">FOCUS MODE • HIGHEST-ROI ACTIONS</span>
+              <h3>Just nail these 3 things today.</h3>
+            </div>
+            {interviewDaysLeft !== null && (
+              <span className="warroom-countdown">{countdownLabel}</span>
+            )}
+          </div>
+          <div className="warroom-tasks">
+            <button type="button" className="warroom-task" onClick={() => navigate('/learn')}>
+              <span className="warroom-step">01</span>
+              <div>
+                <strong>Complete Next Module</strong>
+                <small>{nextLesson?.title || 'Continue curriculum'}</small>
+              </div>
+              <span className="warroom-go">→</span>
+            </button>
+            <button type="button" className="warroom-task" onClick={() => navigate('/speedrun')}>
+              <span className="warroom-step">02</span>
+              <div>
+                <strong>60s Pattern Speedrun</strong>
+                <small>Sharpen instant pattern recognition</small>
+              </div>
+              <span className="warroom-go">→</span>
+            </button>
+            <button type="button" className="warroom-task" onClick={() => navigate('/arena')}>
+              <span className="warroom-step">03</span>
+              <div>
+                <strong>Pass Arena Hidden Tests</strong>
+                <small>{potdSolvedToday ? 'POTD done — push one harder' : `Today: ${todayPOTD.title}`}</small>
+              </div>
+              <span className="warroom-go">→</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="arcade-strip">
+          <button type="button" className="arcade-card" onClick={() => navigate('/speedrun')}>
+            <span className="arcade-kicker">NEW • 60S GAME</span>
+            <strong>Pattern Speedrun + X-Ray</strong>
+            <small>Spot the exact trigger keywords under pressure and share your score.</small>
+            <span className="arcade-link">Play now →</span>
+          </button>
+          <button type="button" className="arcade-card arcade-card--cyan" onClick={() => navigate('/battle')}>
+            <span className="arcade-kicker">INTERACTIVE LAB</span>
+            <strong>Complexity Boss Fight</strong>
+            <small>Watch O(N²) choke at N = 10⁵ and race optimal Big-O solutions live.</small>
+            <span className="arcade-link">Start race →</span>
+          </button>
+          <button type="button" className="arcade-card arcade-card--purple" onClick={() => navigate('/ai')}>
+            <span className="arcade-kicker">UPGRADED • GROQ AI</span>
+            <strong>Intuition &amp; Surgical Diff</strong>
+            <small>2 AM no-code hints, Socratic coaching, and minimal bug diffs.</small>
+            <span className="arcade-link">Open AI Tutor →</span>
+          </button>
+          <button type="button" className="arcade-card arcade-card--emerald" onClick={() => setShowProofCard(true)}>
+            <span className="arcade-kicker">VERIFIED STATS</span>
+            <strong>Placement Proof Card</strong>
+            <small>Generate a shareable snapshot of your real modules, solved count &amp; streak.</small>
+            <span className="arcade-link">Generate card →</span>
+          </button>
+        </div>
+      )}
 
       {/* ── Daily Problem of the Day ── */}
       <div className="card" style={{

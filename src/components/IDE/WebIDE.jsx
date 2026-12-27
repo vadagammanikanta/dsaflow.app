@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import ComplexityPlotter, { analyzeCodeComplexityLocally } from '../Visualizer/ComplexityPlotter';
+import { useAuth } from '../../context/AuthContext';
+import { apiFetch } from '../../services/apiClient.js';
+import { readScopedJson, writeScopedJson, readScopedString, writeScopedString, removeScopedKey, STORAGE_KEYS } from '../../services/storage.js';
 
 
 const defaultVFS = [
@@ -14,40 +17,38 @@ const defaultVFS = [
 ];
 
 export default function WebIDE() {
+  const { user } = useAuth();
+  const uid = user?.uid || null;
+
   const [files, setFiles] = useState(() => {
-    const saved = localStorage.getItem('dsaflow_vfs');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    return defaultVFS;
+    const parsed = readScopedJson(STORAGE_KEYS.VFS, uid, null);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultVFS;
   });
 
-  const [activeFileId, setActiveFileId] = useState(() => {
-    return localStorage.getItem('dsaflow_ide_active_file') || 'main-js';
-  });
+  const [activeFileId, setActiveFileId] = useState(() =>
+    readScopedString(STORAGE_KEYS.IDE_ACTIVE_FILE, uid, 'main-js')
+  );
 
   const [expandedFolders, setExpandedFolders] = useState(() => {
     const defaultVal = ['basics'];
-    const activeId = localStorage.getItem('dsaflow_ide_active_file') || 'main-js';
-    let initialFiles = defaultVFS;
-    const saved = localStorage.getItem('dsaflow_vfs');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.length > 0) initialFiles = parsed;
-      } catch (e) {}
-    }
+    const activeId = readScopedString(STORAGE_KEYS.IDE_ACTIVE_FILE, uid, 'main-js');
+    const saved = readScopedJson(STORAGE_KEYS.VFS, uid, null);
+    const initialFiles = Array.isArray(saved) && saved.length > 0 ? saved : defaultVFS;
     const fileObj = initialFiles.find(f => f.id === activeId);
-    if (fileObj && fileObj.parentId && fileObj.parentId !== 'root') {
-      if (!defaultVal.includes(fileObj.parentId)) {
-        defaultVal.push(fileObj.parentId);
-      }
+    if (fileObj && fileObj.parentId && fileObj.parentId !== 'root' && !defaultVal.includes(fileObj.parentId)) {
+      defaultVal.push(fileObj.parentId);
     }
     return defaultVal;
   });
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const saved = readScopedJson(STORAGE_KEYS.VFS, uid, null);
+      setFiles(Array.isArray(saved) && saved.length > 0 ? saved : defaultVFS);
+      setActiveFileId(readScopedString(STORAGE_KEYS.IDE_ACTIVE_FILE, uid, 'main-js'));
+    }, 0);
+    return () => clearTimeout(id);
+  }, [uid]);
 
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
@@ -82,13 +83,12 @@ export default function WebIDE() {
     if (!codeToAnalyze) return;
     setIsAnalyzing(true);
     try {
-      const response = await fetch('/api/ai-chat', {
+      const response = await apiFetch('/api/ai-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: codeToAnalyze,
           language: getLanguageFromExtension(activeFile?.name),
-          customApiKey: localStorage.getItem('dsaflow_groq_key') || ''
+          customApiKey: readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '')
         })
       });
       if (!response.ok) {
@@ -111,37 +111,30 @@ export default function WebIDE() {
   // Derived state for the currently active file
   const activeFile = files.find(f => f.id === activeFileId && f.type === 'file');
 
-  // Sync VFS to local storage
+  // Sync VFS to UID-scoped local storage
   const saveVFS = (newFiles) => {
     setFiles(newFiles);
-    localStorage.setItem('dsaflow_vfs', JSON.stringify(newFiles));
+    writeScopedJson(STORAGE_KEYS.VFS, uid, newFiles);
   };
 
-  // Sync active file ID to localStorage
+  // Sync active file ID to UID-scoped localStorage
   useEffect(() => {
     if (activeFileId) {
-      localStorage.setItem('dsaflow_ide_active_file', activeFileId);
+      writeScopedString(STORAGE_KEYS.IDE_ACTIVE_FILE, uid, activeFileId);
     } else {
-      localStorage.removeItem('dsaflow_ide_active_file');
+      removeScopedKey(STORAGE_KEYS.IDE_ACTIVE_FILE, uid);
     }
-  }, [activeFileId]);
+  }, [activeFileId, uid]);
 
-  // Load from localStorage on mount and listen to custom open file event
+  // Listen to custom open file event
   useEffect(() => {
     const handleOpenFile = (e) => {
-      let activeVFS = files;
-      const saved = localStorage.getItem('dsaflow_vfs');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          setFiles(parsed);
-          activeVFS = parsed;
-        } catch (err) {}
-      }
+      const saved = readScopedJson(STORAGE_KEYS.VFS, uid, null);
+      const activeVFS = Array.isArray(saved) && saved.length > 0 ? saved : files;
+      if (Array.isArray(saved) && saved.length > 0) setFiles(saved);
       if (e.detail && e.detail.id) {
         setActiveFileId(e.detail.id);
-        localStorage.setItem('dsaflow_ide_active_file', e.detail.id);
-        // If file has parent folder, auto-expand it
+        writeScopedString(STORAGE_KEYS.IDE_ACTIVE_FILE, uid, e.detail.id);
         const fileObj = activeVFS.find(f => f.id === e.detail.id);
         if (fileObj && fileObj.parentId && fileObj.parentId !== 'root') {
           setExpandedFolders(prev => prev.includes(fileObj.parentId) ? prev : [...prev, fileObj.parentId]);
@@ -150,7 +143,7 @@ export default function WebIDE() {
     };
     window.addEventListener('ide_open_file', handleOpenFile);
     return () => window.removeEventListener('ide_open_file', handleOpenFile);
-  }, [files]);
+  }, [files, uid]);
 
   // Drag handlers for horizontal resizing (left pane width)
   const handleMouseDownH = (e) => {

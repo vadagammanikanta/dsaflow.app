@@ -1,5 +1,15 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { signUp, signIn, signOut, getCurrentUser, getTrialInfo, markAsPaid, resetPassword, loginWithCustomToken } from '../../modules/auth/auth.js';
+import {
+  signUp,
+  signIn,
+  signOut,
+  getTrialInfo,
+  resetPassword,
+  loginWithCustomToken,
+  refreshCurrentUserFromCloud,
+  subscribeToAuthState,
+} from '../../modules/auth/auth.js';
+import { verifyPaymentOnServer } from '../../modules/payment/payment.js';
 
 const AuthContext = createContext();
 
@@ -8,101 +18,89 @@ export function AuthProvider({ children }) {
   const [trial, setTrial] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const refreshTrial = () => {
-    setTrial(getTrialInfo());
+  const applyUser = (u) => {
+    setUser(u);
+    setTrial(u ? getTrialInfo(u) : null);
+  };
+
+  const refreshTrial = async () => {
+    const fresh = await refreshCurrentUserFromCloud();
+    if (fresh) {
+      applyUser(fresh);
+    } else if (user) {
+      setTrial(getTrialInfo(user));
+    }
   };
 
   useEffect(() => {
-    // On mount, check if there's a logged-in user in localStorage/Firebase
-    const checkUser = async () => {
-      try {
-        const u = await getCurrentUser();
-        if (u) {
-          setUser(u);
-          setTrial(getTrialInfo());
-        }
-      } catch (err) {
-        console.warn('Auth check failed:', err);
-      } finally {
-        setLoading(false);
-      }
+    // Hydrate from authoritative Firebase Auth session rather than trusting localStorage alone.
+    const unsubscribe = subscribeToAuthState((profile) => {
+      applyUser(profile);
+      setLoading(false);
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
     };
-    checkUser();
   }, []);
 
   const login = async (credentials) => {
     const u = await signIn(credentials);
-    setUser(u);
-    setTrial(getTrialInfo());
+    applyUser(u);
     return u;
   };
 
   const loginWithToken = async (token) => {
     const u = await loginWithCustomToken(token);
-    setUser(u);
-    setTrial(getTrialInfo());
+    applyUser(u);
     return u;
   };
 
   const register = async (userData) => {
     const u = await signUp(userData);
-    setUser(u);
-    setTrial(getTrialInfo());
-
-    // Trigger onboarding/welcome email asynchronously
-    try {
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: u.email,
-          name: u.name,
-          whatsapp: u.whatsapp || 'N/A',
-          type: 'welcome'
-        })
-      }).catch(err => console.warn('Welcome Email API trigger error:', err));
-    } catch (e) {
-      console.warn('Welcome Email trigger request failed:', e);
-    }
-
+    applyUser(u);
     return u;
   };
 
   const logout = async () => {
     await signOut();
-    setUser(null);
-    setTrial(null);
+    applyUser(null);
   };
 
-  const payAndUnlock = async (paymentId) => {
-    await markAsPaid(paymentId);
-    const currentUser = getCurrentUser();
-    setUser(currentUser);
-    setTrial(getTrialInfo());
-
-    // Trigger confirmation emails asynchronously
-    try {
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: currentUser.email,
-          name: currentUser.name,
-          whatsapp: currentUser.whatsapp || 'N/A',
-          paymentId: paymentId
-        })
-      }).catch(err => console.warn('Email API trigger error:', err));
-    } catch (e) {
-      console.warn('Email trigger request failed:', e);
+  // Server-verified unlock ONLY: verifies Razorpay HMAC signature & payment capture
+  // via /api/verify-payment, then refreshes user profile from Firestore.
+  const payAndUnlock = async (checkoutResponse) => {
+    const verification = await verifyPaymentOnServer(checkoutResponse);
+    if (!verification?.success || !verification?.isPaid) {
+      throw new Error(verification?.error || 'Payment verification failed.');
     }
+    const freshUser = await refreshCurrentUserFromCloud();
+    if (freshUser) {
+      applyUser(freshUser);
+    } else if (user) {
+      applyUser({ ...user, isPaid: true, paymentId: verification.paymentId, paymentVerified: true });
+    }
+    return verification;
   };
 
   const sendPasswordReset = async (email) => {
-    return await resetPassword(email);
+    return resetPassword(email);
   };
 
   return (
-    <AuthContext.Provider value={{ user, trial, loading, login, loginWithToken, register, logout, payAndUnlock, refreshTrial, sendPasswordReset }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        trial,
+        loading,
+        login,
+        loginWithToken,
+        register,
+        logout,
+        payAndUnlock,
+        refreshTrial,
+        sendPasswordReset,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

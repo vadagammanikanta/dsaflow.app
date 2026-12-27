@@ -65,7 +65,7 @@ export default function StudyPlanner() {
           <input
             type="date"
             value={pickedDate}
-            min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+            min={(() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()}
             onChange={e => { setPickedDate(e.target.value); setSaved(false); }}
             style={{
               background: 'var(--bg-input)', border: '1px solid var(--border-glass)',

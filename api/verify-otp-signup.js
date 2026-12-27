@@ -1,87 +1,87 @@
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
-
-function getAdminApp() {
-  if (getApps().length === 0) {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
-    return initializeApp({ credential: cert(serviceAccount) });
-  }
-  return getApps()[0];
-}
+import { TRIAL_DURATION_MS } from '../shared/constants.js';
+import { isValidEmail, isValidOtp, isValidPhone, normalizeEmail, normalizePhone } from '../shared/validation.js';
+import { sendTransactionalMemberEmail } from './_lib/email.js';
+import { getAdminAuth, getAdminDb } from './_lib/firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight } from './_lib/http.js';
+import { consumeOtpAtomically } from './_lib/otp.js';
+import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (handlePreflight(req, res, ['POST'])) return;
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+  const body = ensureObjectBody(req);
+  const email = normalizeEmail(body.email);
+  const otp = typeof body.otp === 'string' ? body.otp.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 100) : '';
+  const phone = normalizePhone(body.phone || '');
 
-  const { email, otp, password, name, phone } = req.body;
-  if (!email || !otp || !password) return res.status(400).json({ error: 'Missing required fields.' });
+  if (!isValidEmail(email) || !isValidOtp(otp) || password.length < 6) {
+    return res.status(400).json({ error: 'Valid email, 6-digit OTP, and password (min 6 chars) are required.' });
+  }
+  if (!name) {
+    return res.status(400).json({ error: 'Full name is required.' });
+  }
+  if (body.phone && !isValidPhone(phone)) {
+    return res.status(400).json({ error: 'Enter a valid WhatsApp number (10–15 digits).' });
+  }
+
+  const ipLimit = await checkRateLimit({
+    namespace: 'otp_verify_signup',
+    key: `${getClientIp(req)}:${email}`,
+    maxRequests: 10,
+    windowMs: 15 * 60 * 1000,
+  });
+  applyRateLimitHeaders(res, ipLimit);
+  if (!ipLimit.allowed) {
+    return res.status(429).json({ error: 'Too many verification attempts. Please try again later.' });
+  }
 
   try {
-    const app = getAdminApp();
-    const db = getFirestore(app);
-    const auth = getAuth(app);
+    const db = getAdminDb();
+    const auth = getAdminAuth();
 
-    const docRef = db.collection('otps').doc(email.toLowerCase());
-    const doc = await docRef.get();
-
-    if (!doc.exists) {
-      return res.status(400).json({ error: 'No OTP found for this email. Please request a new one.' });
+    const otpCheck = await consumeOtpAtomically(db, { email, otp, purpose: 'signup' });
+    if (!otpCheck.ok) {
+      return res.status(400).json({ error: otpCheck.error });
     }
 
-    const data = doc.data();
-    if (Date.now() > data.expiresAt) {
-      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
-    }
-
-    if (data.otp !== otp) {
-      return res.status(400).json({ error: 'Invalid OTP.' });
-    }
-
-    // OTP is valid. Delete it so it can't be reused.
-    await docRef.delete();
-
-    // Check if user already exists
-    let userRecord;
     try {
-      userRecord = await auth.getUserByEmail(email);
-      return res.status(400).json({ error: 'An account with this email already exists. Please Sign In.' });
+      await auth.getUserByEmail(email);
+      return res.status(409).json({ error: 'An account with this email already exists. Please Sign In.' });
     } catch (e) {
-      if (e.code !== 'auth/user-not-found') {
-        throw e;
-      }
+      if (e.code !== 'auth/user-not-found') throw e;
     }
 
-    // Create the user in Firebase Auth
-    userRecord = await auth.createUser({
-      email: email,
-      password: password,
+    const now = Date.now();
+    const userRecord = await auth.createUser({
+      email,
+      password,
       displayName: name,
+      emailVerified: true,
     });
 
-    // Optionally save extra data to Firestore
     await db.collection('users').doc(userRecord.uid).set({
       uid: userRecord.uid,
-      name: name || '',
-      email: email.toLowerCase(),
-      whatsapp: phone || '',
-      signupDate: Date.now(),
-      trialExpiry: Date.now() + 24 * 60 * 60 * 1000, // 24 hours trial
+      name,
+      email,
+      whatsapp: phone,
+      signupDate: now,
+      trialExpiry: now + TRIAL_DURATION_MS,
       isPaid: false,
-      createdAt: new Date().toISOString()
-    }, { merge: true });
+      paymentId: null,
+      paymentDate: null,
+      createdAt: new Date(now).toISOString(),
+    });
 
-    // Generate a Custom Token to log them in automatically on the frontend
+    // Send welcome email server-side (no unauthenticated client email call needed)
+    sendTransactionalMemberEmail({ email, name, whatsapp: phone, type: 'welcome' })
+      .catch(err => console.warn('[verify-otp-signup] Welcome email warning:', err.message));
+
     const customToken = await auth.createCustomToken(userRecord.uid);
-
     return res.status(200).json({ success: true, token: customToken });
-
   } catch (err) {
-    console.error('[verify-otp-signup] Error:', err);
-    return res.status(500).json({ error: err.message || 'Internal server error.' });
+    console.error('[verify-otp-signup] Error:', err.message);
+    return res.status(500).json({ error: 'Internal server error.' });
   }
 }

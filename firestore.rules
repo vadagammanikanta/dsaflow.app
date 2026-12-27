@@ -1,0 +1,97 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Privileged entitlement fields can ONLY be written by Firebase Admin SDK on the backend.
+    function privilegedUserFields() {
+      return [
+        'isPaid',
+        'paymentId',
+        'orderId',
+        'paymentAmount',
+        'paymentCurrency',
+        'paymentDate',
+        'paymentVerified',
+        'refunded',
+        'refundedAt',
+        'trialExpiry',
+        'signupDate',
+        'uid',
+        'email'
+      ];
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      // Client signup cannot grant premium or modify server-only entitlement fields.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.isPaid == false
+        && request.resource.data.paymentId == null
+        && request.resource.data.paymentVerified != true;
+
+      // Client updates may ONLY touch learning progress fields.
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields());
+
+      allow delete: if false;
+    }
+
+    // Live 1v1 Coding Duels
+    match /duels/{duelId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.player1.uid == request.auth.uid
+        && request.resource.data.status == 'waiting';
+      allow update: if isSignedIn()
+        && (
+          resource.data.player1.uid == request.auth.uid
+          || (resource.data.player2 != null && resource.data.player2.uid == request.auth.uid)
+          || (resource.data.status == 'waiting' && request.resource.data.player2.uid == request.auth.uid)
+        );
+      allow delete: if isSignedIn()
+        && resource.data.status == 'waiting'
+        && resource.data.player1.uid == request.auth.uid;
+    }
+
+    // Support tickets: submitted & managed strictly through backend APIs (Admin SDK).
+    match /support_tickets/{ticketId} {
+      allow read, write: if false;
+    }
+
+    // Backend-only sensitive collections — deny ALL direct client access.
+    match /otps/{docId} {
+      allow read, write: if false;
+    }
+    match /rate_limits/{docId} {
+      allow read, write: if false;
+    }
+    match /payment_orders/{docId} {
+      allow read, write: if false;
+    }
+    match /payment_ledger/{docId} {
+      allow read, write: if false;
+    }
+    match /webhook_events/{docId} {
+      allow read, write: if false;
+    }
+    match /admin_audit_logs/{docId} {
+      allow read, write: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

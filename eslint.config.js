@@ -1,21 +1,59 @@
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import js from '@eslint/js';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores([
+    'dist/**',
+    'android/**',
+    'scratch/**',
+    'node_modules/**',
+    'public/**',
+    'build_textbook_notes.cjs',
+    'extract*.js',
+    'extract*.cjs',
+    'generate_*.js',
+    'generate_*.cjs',
+    'modules/learning/test modules/**',
+    'modules/learning/gemini-code-*.js',
+    'modules/learning/code_library.js',
+    'modules/learning/dsa-modules-resources.js',
+    'modules/learning/test_modules_curriculum.js',
+    'modules/learning/content_extended.js',
+    'modules/learning/quiz.js',
+  ]),
   {
-    files: ['**/*.{js,jsx}'],
+    files: ['src/**/*.{js,jsx}', 'modules/**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      globals: globals.browser,
+      globals: {
+        ...globals.browser,
+        firebase: 'readonly',
+        Razorpay: 'readonly',
+      },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'react-refresh/only-export-components': 'warn',
+    },
   },
-])
+  {
+    files: ['api/**/*.js', 'shared/**/*.js', 'tests/**/*.js', 'vite.config.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    },
+  },
+]);

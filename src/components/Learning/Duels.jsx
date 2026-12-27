@@ -4,6 +4,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import ComplexityPlotter, { analyzeCodeComplexityLocally } from '../Visualizer/ComplexityPlotter';
 import { problems } from '../../../modules/arena/problems';
+import { SafeMarkdown } from '../../services/markdown.jsx';
+import { apiFetch } from '../../services/apiClient.js';
+import { readScopedString, STORAGE_KEYS } from '../../services/storage.js';
 
 export default function Duels() {
   const { user } = useAuth();
@@ -41,13 +44,12 @@ export default function Duels() {
     if (!codeToAnalyze) return;
     setIsAnalyzing(true);
     try {
-      const response = await fetch('/api/ai-chat', {
+      const response = await apiFetch('/api/ai-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: codeToAnalyze,
           language: appState.selectedLanguage,
-          customApiKey: localStorage.getItem('dsaflow_groq_key') || ''
+          customApiKey: readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, user?.uid, '')
         })
       });
       if (!response.ok) {
@@ -69,31 +71,48 @@ export default function Duels() {
   
   const dbRef = useRef(null);
   const unsubscribeRef = useRef(null);
-  const timerRef = useRef(null);
+  const matchTimerRef = useRef(null);
+  const opponentTimerRef = useRef(null);
   const isP1Ref = useRef(false);
+  const matchIdRef = useRef(null);
+
+  useEffect(() => {
+    matchIdRef.current = matchId;
+  }, [matchId]);
+
+  const cleanupDuel = () => {
+    if (unsubscribeRef.current) {
+      unsubscribeRef.current();
+      unsubscribeRef.current = null;
+    }
+    if (matchTimerRef.current) {
+      clearInterval(matchTimerRef.current);
+      matchTimerRef.current = null;
+    }
+    if (opponentTimerRef.current) {
+      clearInterval(opponentTimerRef.current);
+      opponentTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     // Try to get Firestore db reference
     if (typeof firebase !== 'undefined' && firebase.apps.length) {
       dbRef.current = firebase.firestore();
     }
-    
+
     return () => {
       cleanupDuel();
     };
   }, []);
 
-  const cleanupDuel = () => {
-    if (unsubscribeRef.current) unsubscribeRef.current();
-    if (timerRef.current) clearInterval(timerRef.current);
-  };
-
   const startTimer = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
+    if (matchTimerRef.current) clearInterval(matchTimerRef.current);
+    matchTimerRef.current = setInterval(() => {
       setTimeLeft(prev => {
         if (prev <= 1) {
-          clearInterval(timerRef.current);
+          clearInterval(matchTimerRef.current);
+          matchTimerRef.current = null;
           handleTimeout();
           return 0;
         }
@@ -103,10 +122,11 @@ export default function Duels() {
   };
 
   const handleTimeout = () => {
+    cleanupDuel();
     setDuelState('finished');
     setWinner('Timeout');
-    if (dbRef.current && matchId) {
-      dbRef.current.collection('duels').doc(matchId).update({
+    if (dbRef.current && matchIdRef.current) {
+      dbRef.current.collection('duels').doc(matchIdRef.current).update({
         status: 'finished',
         winner: 'Timeout'
       }).catch(err => console.error(err));
@@ -114,6 +134,8 @@ export default function Duels() {
   };
 
   const findMatch = async () => {
+    const pickProblem = () => problems[Math.floor(Math.random() * problems.length)];
+    const currentTime = () => new Date().getTime();
     setDuelState('matching');
     setOpponent(null);
     setProblem(null);
@@ -131,32 +153,45 @@ export default function Duels() {
     }
 
     try {
-      // 1. Query for open duels where status is 'waiting'
+      // Atomic matchmaking using Firestore transaction so two players never double-join a duel
       const duelsCol = dbRef.current.collection('duels');
-      const q = await duelsCol.where('status', '==', 'waiting').limit(1).get();
+      const waitingQuery = await duelsCol.where('status', '==', 'waiting').limit(5).get();
+      let joinedMatch = null;
+      const now = currentTime();
+      const STALE_WAITING_MS = 10 * 60 * 1000;
 
-      if (!q.empty) {
-        // Join existing duel
-        const doc = q.docs[0];
-        const matchData = doc.data();
-        const selectedProblem = problems[Math.floor(Math.random() * problems.length)];
-        
-        isP1Ref.current = false;
-        setMatchId(doc.id);
-        setOpponent(matchData.player1);
-        setProblem(selectedProblem);
-        setCode(selectedProblem.starterCode[appState.selectedLanguage] || '');
+      for (const candidateDoc of waitingQuery.docs) {
+        const candidate = candidateDoc.data();
+        if (candidate.player1?.uid === user?.uid) continue;
+        if (candidate.createdAt && now - candidate.createdAt > STALE_WAITING_MS) continue;
 
-        await duelsCol.doc(doc.id).update({
-          player2: { uid: user.uid, name: user.name || 'Anonymous' },
-          problemId: selectedProblem.id,
-          status: 'active',
-          startedAt: Date.now()
+        const selectedProblem = pickProblem();
+        const claimed = await dbRef.current.runTransaction(async (tx) => {
+          const snap = await tx.get(candidateDoc.ref);
+          if (!snap.exists || snap.data()?.status !== 'waiting') return null;
+          tx.update(candidateDoc.ref, {
+            player2: { uid: user.uid, name: user.name || 'Anonymous' },
+            problemId: selectedProblem.id,
+            status: 'active',
+            startedAt: now,
+          });
+          return { id: candidateDoc.id, player1: snap.data().player1, problem: selectedProblem };
         });
 
-        subscribeToMatch(doc.id);
+        if (claimed) {
+          joinedMatch = claimed;
+          break;
+        }
+      }
+
+      if (joinedMatch) {
+        isP1Ref.current = false;
+        setMatchId(joinedMatch.id);
+        setOpponent(joinedMatch.player1);
+        setProblem(joinedMatch.problem);
+        setCode(joinedMatch.problem.starterCode[appState.selectedLanguage] || '');
+        subscribeToMatch(joinedMatch.id);
       } else {
-        // Create new duel
         isP1Ref.current = true;
         const newDocRef = duelsCol.doc();
         const newMatchId = newDocRef.id;
@@ -171,7 +206,7 @@ export default function Duels() {
           p2Passed: 0,
           totalCases: 0,
           winner: null,
-          createdAt: Date.now()
+          createdAt: now,
         });
 
         subscribeToMatch(newMatchId);
@@ -224,93 +259,81 @@ export default function Duels() {
     });
   };
 
-  // Mock Offline Simulator for quick demo and fallback safety
+  // Explicitly labelled offline practice simulation bot
   const simulateMatch = () => {
+    cleanupDuel();
     setDuelState('active');
     isP1Ref.current = true;
     const selectedProblem = problems[Math.floor(Math.random() * problems.length)];
     setProblem(selectedProblem);
     setCode(selectedProblem.starterCode[appState.selectedLanguage] || '');
-    setOpponent({ name: 'GoogleSDE_Pro' });
+    setOpponent({ name: 'Practice Bot (Simulated)', isSimulated: true });
     startTimer();
 
-    // Mock progress of opponent interval
     let opPassed = 0;
-    const total = selectedProblem.testCases.length;
-    const interval = setInterval(() => {
+    const total = (selectedProblem.testCases?.length || 0) + (selectedProblem.hiddenTestCount || 0);
+    opponentTimerRef.current = setInterval(() => {
       if (opPassed < total - 1 && Math.random() > 0.4) {
         opPassed += 1;
         setOpProgress(opPassed);
       } else if (opPassed === total - 1 && Math.random() > 0.8) {
-        // Opponent wins if user is slow
         opPassed += 1;
         setOpProgress(opPassed);
-        setWinner('GoogleSDE_Pro');
+        setWinner('Practice Bot (Simulated)');
         setDuelState('finished');
-        clearInterval(interval);
+        cleanupDuel();
       }
     }, 12000);
-
-    timerRef.current = interval;
   };
 
   const handleRunCode = async () => {
     if (!problem || isRunning) return;
     setIsRunning(true);
-    setOutput('⏳ Executing code against live SDE test cases...');
-    
-    // Trigger complexity analysis in background
+    setOutput('⏳ Judging solution against all test cases (including hidden)...');
+
     handleAnalyzeComplexity(code);
 
     try {
-      const publicCases = problem.testCases;
-      let passedCount = 0;
+      const res = await apiFetch('/api/judge', {
+        method: 'POST',
+        body: JSON.stringify({
+          problemId: problem.id,
+          language: appState.selectedLanguage,
+          code,
+          includeHidden: true,
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Judging failed.');
 
-      for (let i = 0; i < publicCases.length; i++) {
-        const tc = publicCases[i];
-        const res = await fetch('/api/execute', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            language: appState.selectedLanguage,
-            code: code,
-            driver: problem.drivers[appState.selectedLanguage],
-            stdin: tc.input
-          })
-        });
+      const passedCount = data.passedCount || 0;
+      const totalCount = data.totalCount || 1;
+      setMyProgress(passedCount);
 
-        const data = await res.json();
-        if (data.success && (data.output || '').trim() === tc.expectedOutput.trim()) {
-          passedCount++;
-        }
+      if (data.compilationError) {
+        setOutput(`Compilation Error:\n${data.compilationError}`);
+      } else {
+        setOutput(`Result: Solved ${passedCount} / ${totalCount} Test Cases (${data.status})`);
       }
 
-      setMyProgress(passedCount);
-      setOutput(`Result: Solved ${passedCount} / ${publicCases.length} Test Cases`);
-
-      // Update Firestore Realtime Progress
       if (dbRef.current && matchId) {
         const updatePayload = isP1Ref.current
-          ? { p1Passed: passedCount }
-          : { p2Passed: passedCount };
+          ? { p1Passed: passedCount, totalCases: totalCount }
+          : { p2Passed: passedCount, totalCases: totalCount };
 
-        if (passedCount === publicCases.length) {
-          // Solved all cases — Declare win!
+        if (data.allPassed) {
           await dbRef.current.collection('duels').doc(matchId).update({
             ...updatePayload,
             status: 'finished',
-            winner: user.name || 'Anonymous'
+            winner: user?.name || 'Anonymous'
           });
         } else {
           await dbRef.current.collection('duels').doc(matchId).update(updatePayload);
         }
-      } else {
-        // Simulation mode logic
-        if (passedCount === publicCases.length) {
-          setWinner('You');
-          setDuelState('finished');
-          if (timerRef.current) clearInterval(timerRef.current);
-        }
+      } else if (data.allPassed) {
+        setWinner('You');
+        setDuelState('finished');
+        cleanupDuel();
       }
     } catch (e) {
       setOutput(`Error running test cases: ${e.message}`);
@@ -324,7 +347,7 @@ export default function Duels() {
     if (dbRef.current && matchId && isP1Ref.current && duelState === 'matching') {
       try {
         await dbRef.current.collection('duels').doc(matchId).delete();
-      } catch(e){}
+      } catch { /* ignore cleanup failure */ }
     }
     setDuelState('lobby');
   };
@@ -411,17 +434,9 @@ export default function Duels() {
                   {problem.difficulty}
                 </span>
               </div>
-              <div 
-                style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.6', overflowY: 'auto', flexGrow: 1 }}
-                dangerouslySetInnerHTML={{ 
-                  __html: problem.content
-                    .replace(/^# (.*$)/gim, '<h4>$1</h4>')
-                    .replace(/^### (.*$)/gim, '<h5>$1</h5>')
-                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                    .replace(/`(.*?)`/g, '<code>$1</code>')
-                    .replace(/\n/g, '<br>')
-                }}
-              />
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.6', overflowY: 'auto', flexGrow: 1 }}>
+                <SafeMarkdown content={problem.content || ''} />
+              </div>
             </div>
           </div>
 

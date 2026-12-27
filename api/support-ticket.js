@@ -1,48 +1,63 @@
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-
-function getAdminDb() {
-  if (getApps().length === 0) {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
-    initializeApp({ credential: cert(serviceAccount) });
-  }
-  return getFirestore();
-}
+import { MAX_SUPPORT_MESSAGE_LENGTH, MAX_SUPPORT_SUBJECT_LENGTH } from '../shared/constants.js';
+import { isValidEmail } from '../shared/validation.js';
+import { optionalAuth } from './_lib/auth.js';
+import { getAdminDb, hasServiceAccount } from './_lib/firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight } from './_lib/http.js';
+import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (handlePreflight(req, res, ['POST'])) return;
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const user = await optionalAuth(req);
+  const ip = getClientIp(req);
+  const limit = await checkRateLimit({
+    namespace: 'support_ticket',
+    key: user ? `uid:${user.uid}` : `ip:${ip}`,
+    maxRequests: 5,
+    windowMs: 60 * 60 * 1000,
+  });
+  applyRateLimitHeaders(res, limit);
+  if (!limit.allowed) {
+    return res.status(429).json({ error: 'Too many support requests. Please wait before submitting another ticket.' });
+  }
 
-  const { name, email, userId, subject, message } = req.body;
+  const body = ensureObjectBody(req);
+  const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
 
   if (!subject || !message) {
-    return res.status(400).json({ error: 'Missing subject or message' });
+    return res.status(400).json({ error: 'Subject and message are required.' });
+  }
+  if (subject.length > MAX_SUPPORT_SUBJECT_LENGTH || message.length > MAX_SUPPORT_MESSAGE_LENGTH) {
+    return res.status(400).json({
+      error: `Subject must be <= ${MAX_SUPPORT_SUBJECT_LENGTH} chars and message <= ${MAX_SUPPORT_MESSAGE_LENGTH} chars.`,
+    });
+  }
+  if (!hasServiceAccount()) {
+    return res.status(503).json({ error: 'Support backend is not configured.' });
   }
 
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-    return res.status(500).json({ error: 'FIREBASE_SERVICE_ACCOUNT env variable not set.' });
-  }
+  // Derive authoritative identity from the verified token whenever available.
+  const providedEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const email = user?.email || (isValidEmail(providedEmail) ? providedEmail : 'no-email@dsaflow.app');
+  const name = (user?.name || (typeof body.name === 'string' ? body.name.trim() : '') || 'Anonymous User').slice(0, 100);
+  const userId = user?.uid || 'anonymous';
 
   try {
     const db = getAdminDb();
-    const ticket = {
-      name: name || 'Anonymous User',
-      email: email || 'no-email@dsaflow.app',
-      userId: userId || 'anonymous',
+    const docRef = await db.collection('support_tickets').add({
+      name,
+      email,
+      userId,
+      identityVerified: Boolean(user),
       subject,
       message,
       createdAt: Date.now(),
-      status: 'pending'
-    };
-
-    await db.collection('support_tickets').add(ticket);
-    return res.status(200).json({ success: true });
+      status: 'pending',
+    });
+    return res.status(200).json({ success: true, id: docRef.id });
   } catch (err) {
-    console.error('[support-ticket API] Error saving ticket to Firestore:', err);
-    return res.status(500).json({ error: `Internal server error: ${err.message}` });
+    console.error('[support-ticket] Error:', err.message);
+    return res.status(500).json({ error: 'Failed to submit support ticket.' });
   }
 }

@@ -592,15 +592,14 @@ export default function LessonViewer({ lesson }) {
 
 
   useEffect(() => {
-    // Also sync inline code language
-    if (lesson?.code) {
-      const inlineLangs = Object.keys(lesson.code);
-      if (inlineLangs.includes(appState.selectedLanguage)) {
-        setActiveInlineLang(appState.selectedLanguage);
-      } else if (inlineLangs.length > 0) {
-        setActiveInlineLang(inlineLangs[0]);
-      }
-    }
+    if (!lesson?.code) return;
+    const inlineLangs = Object.keys(lesson.code);
+    const nextLang = inlineLangs.includes(appState.selectedLanguage)
+      ? appState.selectedLanguage
+      : inlineLangs[0];
+    if (!nextLang) return;
+    const id = setTimeout(() => setActiveInlineLang(nextLang), 0);
+    return () => clearTimeout(id);
   }, [lesson, appState.selectedLanguage]);
 
   const getLanguageExtension = (lang) => {

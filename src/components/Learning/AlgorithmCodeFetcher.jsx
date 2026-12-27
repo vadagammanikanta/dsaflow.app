@@ -27,18 +27,22 @@ export default function AlgorithmCodeFetcher({ language, githubPath }) {
 
   useEffect(() => {
     if (!githubPath) {
-      setCode('');
-      setError('No source code path provided.');
-      return;
+      const id = setTimeout(() => {
+        setCode('');
+        setError('No source code path provided.');
+      }, 0);
+      return () => clearTimeout(id);
     }
 
     const langKey = language?.toLowerCase().trim();
     const config = LANGUAGE_REPO_MAP[langKey];
 
     if (!config) {
-      setCode('');
-      setError(`Language "${language}" is not supported for dynamic fetching.`);
-      return;
+      const id = setTimeout(() => {
+        setCode('');
+        setError(`Language "${language}" is not supported for dynamic fetching.`);
+      }, 0);
+      return () => clearTimeout(id);
     }
 
     const { repo, defaultBranch } = config;
@@ -50,14 +54,15 @@ export default function AlgorithmCodeFetcher({ language, githubPath }) {
     // Check inside cache first (both in-memory map and sessionStorage)
     const cachedCode = fetchCache.get(url) || sessionStorage.getItem(url);
     if (cachedCode) {
-      setCode(cachedCode);
-      setError('');
-      setLoading(false);
-      // Synchronize in both caches
       if (!fetchCache.has(url)) {
         fetchCache.set(url, cachedCode);
       }
-      return;
+      const id = setTimeout(() => {
+        setCode(cachedCode);
+        setError('');
+        setLoading(false);
+      }, 0);
+      return () => clearTimeout(id);
     }
 
     // Perform Fetching

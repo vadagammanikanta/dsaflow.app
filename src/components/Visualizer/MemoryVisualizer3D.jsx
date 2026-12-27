@@ -1,683 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-
-// Predefined memory addresses
-const ADDRESSES = ['0x1A2B', '0x3C4D', '0x5E6F', '0x7G8H', '0x9I0J', '0x2K3L', '0x4M5N', '0x6O7P', '0x8Q9R', '0x0S1T', '0x1V2W', '0x3X4Y', '0x5Z6A', '0x7B8C', '0x9D0E'];
-
-const GRAPH_EDGES = [
-  { u: '0x1A2B', v: '0x3C4D', weight: 4 }, // A - B
-  { u: '0x1A2B', v: '0x5E6F', weight: 2 }, // A - C
-  { u: '0x3C4D', v: '0x7G8H', weight: 5 }, // B - D
-  { u: '0x5E6F', v: '0x7G8H', weight: 8 }, // C - D
-];
-
-// Multilingual Code Snippets mapped to algorithms and operational steps
-const ALGO_CODE = {
-  list: {
-    insert: {
-      cpp: [
-        "void insertHead(Node*& head, int val) {",
-        "  Node* temp = new Node(val);",
-        "  temp->next = head;",
-        "  head = temp;",
-        "}"
-      ],
-      python: [
-        "def insert_head(self, val):",
-        "    temp = Node(val)",
-        "    temp.next = self.head",
-        "    self.head = temp"
-      ],
-      js: [
-        "function insertHead(val) {",
-        "  const temp = new Node(val);",
-        "  temp.next = this.head;",
-        "  this.head = temp;",
-        "}"
-      ],
-      java: [
-        "public void insertHead(int val) {",
-        "  Node temp = new Node(val);",
-        "  temp.next = head;",
-        "  head = temp;",
-        "}"
-      ]
-    },
-    delete: {
-      cpp: [
-        "void deleteHead(Node*& head) {",
-        "  if (!head) return;",
-        "  Node* temp = head;",
-        "  head = head->next;",
-        "  delete temp;",
-        "}"
-      ],
-      python: [
-        "def delete_head(self):",
-        "    if not self.head: return",
-        "    temp = self.head",
-        "    self.head = self.head.next",
-        "    del temp"
-      ],
-      js: [
-        "function deleteHead() {",
-        "  if (!this.head) return;",
-        "  const temp = this.head;",
-        "  this.head = this.head.next;",
-        "}"
-      ],
-      java: [
-        "public void deleteHead() {",
-        "  if (head == null) return;",
-        "  Node temp = head;",
-        "  head = head.next;",
-        "}"
-      ]
-    }
-  },
-  doubly: {
-    insert: {
-      cpp: [
-        "void insertHead(Node*& head, int val) {",
-        "  Node* temp = new Node(val);",
-        "  temp->next = head;",
-        "  if (head) head->prev = temp;",
-        "  head = temp;",
-        "}"
-      ],
-      python: [
-        "def insert_head(self, val):",
-        "    temp = Node(val)",
-        "    temp.next = self.head",
-        "    if self.head: self.head.prev = temp",
-        "    self.head = temp"
-      ],
-      js: [
-        "function insertHead(val) {",
-        "  const temp = new Node(val);",
-        "  temp.next = this.head;",
-        "  if (this.head) this.head.prev = temp;",
-        "  this.head = temp;",
-        "}"
-      ],
-      java: [
-        "public void insertHead(int val) {",
-        "  Node temp = new Node(val);",
-        "  temp.next = head;",
-        "  if (head != null) head.prev = temp;",
-        "  head = temp;",
-        "}"
-      ]
-    },
-    delete: {
-      cpp: [
-        "void deleteHead(Node*& head) {",
-        "  if (!head) return;",
-        "  Node* temp = head;",
-        "  head = head->next;",
-        "  if (head) head->prev = nullptr;",
-        "  delete temp;",
-        "}"
-      ],
-      python: [
-        "def delete_head(self):",
-        "    if not self.head: return",
-        "    temp = self.head",
-        "    self.head = self.head.next",
-        "    if self.head: self.head.prev = None",
-        "    del temp"
-      ],
-      js: [
-        "function deleteHead() {",
-        "  if (!this.head) return;",
-        "  const temp = this.head;",
-        "  this.head = this.head.next;",
-        "  if (this.head) this.head.prev = null;",
-        "}"
-      ],
-      java: [
-        "public void deleteHead() {",
-        "  if (head == null) return;",
-        "  Node temp = head;",
-        "  head = head.next;",
-        "  if (head != null) head.prev = null;",
-        "}"
-      ]
-    }
-  },
-  stack: {
-    push: {
-      cpp: [
-        "void push(int val) {",
-        "  Node* temp = new Node(val);",
-        "  temp->next = top;",
-        "  top = temp;",
-        "}"
-      ],
-      python: [
-        "def push(self, val):",
-        "    temp = Node(val)",
-        "    temp.next = self.top",
-        "    self.top = temp"
-      ],
-      js: [
-        "push(val) {",
-        "  const temp = new Node(val);",
-        "  temp.next = this.top;",
-        "  this.top = temp;",
-        "}"
-      ],
-      java: [
-        "public void push(int val) {",
-        "  Node temp = new Node(val);",
-        "  temp.next = top;",
-        "  top = temp;",
-        "}"
-      ]
-    },
-    pop: {
-      cpp: [
-        "void pop() {",
-        "  if (!top) return;",
-        "  Node* temp = top;",
-        "  top = top->next;",
-        "  delete temp;",
-        "}"
-      ],
-      python: [
-        "def pop(self):",
-        "    if not self.top: return",
-        "    temp = self.top",
-        "    self.top = self.top.next",
-        "    del temp"
-      ],
-      js: [
-        "pop() {",
-        "  if (!this.top) return;",
-        "  const temp = this.top;",
-        "  this.top = this.top.next;",
-        "}"
-      ],
-      java: [
-        "public void pop() {",
-        "  if (top == null) return;",
-        "  Node temp = top;",
-        "  top = top.next;",
-        "}"
-      ]
-    }
-  },
-  queue: {
-    enqueue: {
-      cpp: [
-        "void enqueue(int val) {",
-        "  Node* temp = new Node(val);",
-        "  if (!rear) { front = rear = temp; return; }",
-        "  rear->next = temp;",
-        "  rear = temp;",
-        "}"
-      ],
-      python: [
-        "def enqueue(self, val):",
-        "    temp = Node(val)",
-        "    if not self.rear:",
-        "        self.front = self.rear = temp",
-        "        return",
-        "    self.rear.next = temp",
-        "    self.rear = temp"
-      ],
-      js: [
-        "enqueue(val) {",
-        "  const temp = new Node(val);",
-        "  if (!this.rear) { this.front = this.rear = temp; return; }",
-        "  this.rear.next = temp;",
-        "  this.rear = temp;",
-        "}"
-      ],
-      java: [
-        "public void enqueue(int val) {",
-        "  Node temp = new Node(val);",
-        "  if (rear == null) { front = rear = temp; return; }",
-        "  rear.next = temp;",
-        "  rear = temp;",
-        "}"
-      ]
-    },
-    dequeue: {
-      cpp: [
-        "void dequeue() {",
-        "  if (!front) return;",
-        "  Node* temp = front;",
-        "  front = front->next;",
-        "  if (!front) rear = nullptr;",
-        "  delete temp;",
-        "}"
-      ],
-      python: [
-        "def dequeue(self):",
-        "    if not self.front: return",
-        "    temp = self.front",
-        "    self.front = self.front.next",
-        "    if not self.front: self.rear = None",
-        "    del temp"
-      ],
-      js: [
-        "dequeue() {",
-        "  if (!this.front) return;",
-        "  const temp = this.front;",
-        "  this.front = this.front.next;",
-        "  if (!this.front) this.rear = null;",
-        "}"
-      ],
-      java: [
-        "public void dequeue() {",
-        "  if (front == null) return;",
-        "  Node temp = front;",
-        "  front = front.next;",
-        "  if (front == null) rear = null;",
-        "}"
-      ]
-    }
-  },
-  bst: {
-    insert: {
-      cpp: [
-        "Node* insert(Node* root, int val) {",
-        "  if (!root) return new Node(val);",
-        "  if (val < root->val)",
-        "    root->left = insert(root->left, val);",
-        "  else",
-        "    root->right = insert(root->right, val);",
-        "  return root;",
-        "}"
-      ],
-      python: [
-        "def insert(self, root, val):",
-        "    if not root: return Node(val)",
-        "    if val < root.val:",
-        "        root.left = self.insert(root.left, val)",
-        "    else:",
-        "        root.right = self.insert(root.right, val)",
-        "    return root"
-      ],
-      js: [
-        "insert(root, val) {",
-        "  if (!root) return new TreeNode(val);",
-        "  if (val < root.val)",
-        "    root.left = this.insert(root.left, val);",
-        "  else",
-        "    root.right = this.insert(root.right, val);",
-        "  return root;",
-        "}"
-      ],
-      java: [
-        "public Node insert(Node root, int val) {",
-        "  if (root == null) return new Node(val);",
-        "  if (val < root.val)",
-        "    root.left = insert(root.left, val);",
-        "  else",
-        "    root.right = insert(root.right, val);",
-        "  return root;",
-        "}"
-      ]
-    },
-    delete: {
-      cpp: [
-        "Node* remove(Node* root, int val) {",
-        "  if (!root) return root;",
-        "  if (val < root->val) root->left = remove(root->left, val);",
-        "  else if (val > root->val) root->right = remove(root->right, val);",
-        "  else {",
-        "    if (!root->left) { Node* temp = root->right; delete root; return temp; }",
-        "    if (!root->right) { Node* temp = root->left; delete root; return temp; }",
-        "    Node* temp = minValueNode(root->right);",
-        "    root->val = temp->val;",
-        "    root->right = remove(root->right, temp->val);",
-        "  }",
-        "  return root;",
-        "}"
-      ],
-      python: [
-        "def remove(self, root, val):",
-        "    if not root: return root",
-        "    if val < root.val: root.left = self.remove(root.left, val)",
-        "    elif val > root.val: root.right = self.remove(root.right, val)",
-        "    else:",
-        "        if not root.left: return root.right",
-        "        if not root.right: return root.left",
-        "        temp = self.minValueNode(root.right)",
-        "        root.val = temp.val",
-        "        root.right = self.remove(root.right, temp.val)",
-        "    return root"
-      ],
-      js: [
-        "remove(root, val) {",
-        "  if (!root) return root;",
-        "  if (val < root.val) root.left = this.remove(root.left, val);",
-        "  else if (val > root.val) root.right = this.remove(root.right, val);",
-        "  else {",
-        "    if (!root.left) return root.right;",
-        "    if (!root.right) return root.left;",
-        "    let temp = this.minValueNode(root.right);",
-        "    root.val = temp.val;",
-        "    root.right = this.remove(root.right, temp.val);",
-        "  }",
-        "  return root;",
-        "}"
-      ],
-      java: [
-        "public Node remove(Node root, int val) {",
-        "  if (root == null) return root;",
-        "  if (val < root.val) root.left = remove(root.left, val);",
-        "  else if (val > root.val) root.right = remove(root.right, val);",
-        "  else {",
-        "    if (root.left == null) return root.right;",
-        "    if (root.right == null) return root.left;",
-        "    Node temp = minValueNode(root.right);",
-        "    root.val = temp.val;",
-        "    root.right = remove(root.right, temp.val);",
-        "  }",
-        "  return root;",
-        "}"
-      ]
-    },
-    traverse: {
-      cpp: [
-        "void inorder(Node* root) {",
-        "  if (!root) return;",
-        "  inorder(root->left);",
-        "  print(root->val);",
-        "  inorder(root->right);",
-        "}"
-      ],
-      python: [
-        "def inorder(self, root):",
-        "    if not root: return",
-        "    self.inorder(root.left)",
-        "    print(root.val)",
-        "    self.inorder(root.right)"
-      ],
-      js: [
-        "inorder(root) {",
-        "  if (!root) return;",
-        "  this.inorder(root.left);",
-        "  console.log(root.val);",
-        "  this.inorder(root.right);",
-        "}"
-      ],
-      java: [
-        "public void inorder(Node root) {",
-        "  if (root == null) return;",
-        "  inorder(root.left);",
-        "  System.out.println(root.val);",
-        "  inorder(root.right);",
-        "}"
-      ]
-    }
-  },
-  avl: {
-    insert: {
-      cpp: [
-        "Node* insert(Node* node, int val) {",
-        "  if (!node) return new Node(val);",
-        "  if (val < node->val) node->left = insert(node->left, val);",
-        "  else node->right = insert(node->right, val);",
-        "  int bf = getBalance(node);",
-        "  if (bf > 1 && val < node->left->val) return rightRotate(node);",
-        "  if (bf < -1 && val > node->right->val) return leftRotate(node);",
-        "  if (bf > 1) { node->left = leftRotate(node->left); return rightRotate(node); }",
-        "  if (bf < -1) { node->right = rightRotate(node->right); return leftRotate(node); }",
-        "  return node;",
-        "}"
-      ],
-      python: [
-        "def insert(self, root, val):",
-        "    if not root: return Node(val)",
-        "    if val < root.val: root.left = self.insert(root.left, val)",
-        "    else: root.right = self.insert(root.right, val)",
-        "    bf = self.getBalance(root)",
-        "    if bf > 1 and val < root.left.val: return self.rightRotate(root)",
-        "    if bf < -1 and val > root.right.val: return self.leftRotate(root)",
-        "    if bf > 1:",
-        "        root.left = self.leftRotate(root.left); return self.rightRotate(root)",
-        "    if bf < -1:",
-        "        root.right = self.rightRotate(root.right); return self.leftRotate(root)",
-        "    return root"
-      ],
-      js: [
-        "insert(root, val) {",
-        "  if (!root) return new TreeNode(val);",
-        "  if (val < root.val) root.left = this.insert(root.left, val);",
-        "  else root.right = this.insert(root.right, val);",
-        "  let bf = this.getBalance(root);",
-        "  if (bf > 1 && val < root.left.val) return this.rightRotate(root);",
-        "  if (bf < -1 && val > root.right.val) return this.leftRotate(root);",
-        "  if (bf > 1) { root.left = this.leftRotate(root.left); return this.rightRotate(root); }",
-        "  if (bf < -1) { root.right = this.rightRotate(root.right); return this.leftRotate(root); }",
-        "  return root;",
-        "}"
-      ],
-      java: [
-        "public Node insert(Node node, int val) {",
-        "  if (node == null) return new Node(val);",
-        "  if (val < node.val) node.left = insert(node.left, val);",
-        "  else node.right = insert(node.right, val);",
-        "  int bf = getBalance(node);",
-        "  if (bf > 1 && val < node.left.val) return rightRotate(node);",
-        "  if (bf < -1 && val > node.right.val) return leftRotate(node);",
-        "  if (bf > 1) { node.left = leftRotate(node.left); return rightRotate(node); }",
-        "  if (bf < -1) { node.right = rightRotate(node.right); return leftRotate(node); }",
-        "  return node;",
-        "}"
-      ]
-    }
-  },
-  heap: {
-    insert: {
-      cpp: [
-        "void insert(int val) {",
-        "  heap.push_back(val);",
-        "  int i = heap.size() - 1;",
-        "  while (i > 0 && heap[parent(i)] > heap[i]) {",
-        "    swap(heap[parent(i)], heap[i]);",
-        "    i = parent(i);",
-        "  }",
-        "}"
-      ],
-      python: [
-        "def insert(self, val):",
-        "    self.heap.append(val)",
-        "    i = len(self.heap) - 1",
-        "    while i > 0 and self.heap[self.parent(i)] > self.heap[i]:",
-        "        self.swap(self.parent(i), i)",
-        "        i = self.parent(i)"
-      ],
-      js: [
-        "insert(val) {",
-        "  this.heap.push(val);",
-        "  let i = this.heap.length - 1;",
-        "  while (i > 0 && this.heap[this.parent(i)] > this.heap[i]) {",
-        "    this.swap(this.parent(i), i);",
-        "    i = this.parent(i);",
-        "  }",
-        "}"
-      ],
-      java: [
-        "public void insert(int val) {",
-        "  heap.add(val);",
-        "  int i = heap.size() - 1;",
-        "  while (i > 0 && heap.get(parent(i)) > heap.get(i)) {",
-        "    swap(parent(i), i);",
-        "    i = parent(i);",
-        "  }",
-        "}"
-      ]
-    },
-    extract: {
-      cpp: [
-        "int extractMin() {",
-        "  int rootVal = heap[0];",
-        "  heap[0] = heap.back(); heap.pop_back();",
-        "  heapifyDown(0);",
-        "  return rootVal;",
-        "}"
-      ],
-      python: [
-        "def extract_min(self):",
-        "    root_val = self.heap[0]",
-        "    self.heap[0] = self.heap.pop()",
-        "    self.heapify_down(0)",
-        "    return root_val"
-      ],
-      js: [
-        "extractMin() {",
-        "  const rootVal = this.heap[0];",
-        "  this.heap[0] = this.heap.pop();",
-        "  this.heapifyDown(0);",
-        "  return rootVal;",
-        "}"
-      ],
-      java: [
-        "public int extractMin() {",
-        "  int rootVal = heap.get(0);",
-        "  heap.set(0, heap.remove(heap.size() - 1));",
-        "  heapifyDown(0);",
-        "  return rootVal;",
-        "}"
-      ]
-    }
-  },
-  graph: {
-    bfs: {
-      cpp: [
-        "void bfs(Node* start) {",
-        "  queue<Node*> q; q.push(start);",
-        "  visited[start] = true;",
-        "  while (!q.empty()) {",
-        "    Node* curr = q.front(); q.pop();",
-        "    for (Node* nbr : curr->neighbors) {",
-        "      if (!visited[nbr]) { visited[nbr] = true; q.push(nbr); }",
-        "    }",
-        "  }",
-        "}"
-      ],
-      python: [
-        "def bfs(self, start):",
-        "    q = [start]",
-        "    visited = {start}",
-        "    while q:",
-        "        curr = q.pop(0)",
-        "        for nbr in curr.neighbors:",
-        "            if nbr not in visited:",
-        "                visited.add(nbr); q.append(nbr)"
-      ],
-      js: [
-        "bfs(start) {",
-        "  const q = [start];",
-        "  const visited = new Set([start]);",
-        "  while (q.length > 0) {",
-        "    const curr = q.shift();",
-        "    for (let nbr of curr.neighbors) {",
-        "      if (!visited.has(nbr)) { visited.add(nbr); q.push(nbr); }",
-        "    }",
-        "  }",
-        "}"
-      ],
-      java: [
-        "public void bfs(Node start) {",
-        "  Queue<Node> q = new LinkedList<>(); q.add(start);",
-        "  Set<Node> visited = new HashSet<>(); visited.add(start);",
-        "  while (!q.isEmpty()) {",
-        "    Node curr = q.poll();",
-        "    for (Node nbr : curr.neighbors) {",
-        "      if (!visited.contains(nbr)) { visited.add(nbr); q.add(nbr); }",
-        "    }",
-        "  }",
-        "}"
-      ]
-    }
-  },
-  array: {
-    bubble: {
-      cpp: [
-        "void bubbleSort(int arr[], int n) {",
-        "  for (int i = 0; i < n; i++) {",
-        "    for (int j = 0; j < n - i - 1; j++) {",
-        "      if (arr[j] > arr[j+1]) swap(arr[j], arr[j+1]);",
-        "    }",
-        "  }",
-        "}"
-      ],
-      python: [
-        "def bubble_sort(arr):",
-        "    n = len(arr)",
-        "    for i in range(n):",
-        "        for j in range(n - i - 1):",
-        "            if arr[j] > arr[j+1]:",
-        "                arr[j], arr[j+1] = arr[j+1], arr[j]"
-      ],
-      js: [
-        "function bubbleSort(arr) {",
-        "  const n = arr.length;",
-        "  for (let i = 0; i < n; i++) {",
-        "    for (let j = 0; j < n - i - 1; j++) {",
-        "      if (arr[j] > arr[j+1]) [arr[j], arr[j+1]] = [arr[j+1], arr[j]];",
-        "    }",
-        "  }",
-        "}"
-      ],
-      java: [
-        "public void bubbleSort(int[] arr) {",
-        "  int n = arr.length;",
-        "  for (int i = 0; i < n; i++) {",
-        "    for (int j = 0; j < n - i - 1; j++) {",
-        "      if (arr[j] > arr[j+1]) {",
-        "        int temp = arr[j]; arr[j] = arr[j+1]; arr[j+1] = temp;",
-        "      }",
-        "    }",
-        "  }",
-        "}"
-      ]
-    }
-  }
-};
-
-// Custom highlighting of code tokens
-const CodeLine = ({ text, isHighlighted }) => {
-  const keywords = ['const', 'let', 'var', 'function', 'class', 'def', 'if', 'else', 'elif', 'while', 'for', 'in', 'return', 'new', 'delete', 'Node', 'TreeNode', 'NULL', 'nullptr', 'None', 'self', 'public', 'private', 'void', 'int', 'struct', 'and', 'not', 'or'];
-  
-  const parts = text.split(/(\s+|\W)/);
-  const rendered = parts.map((part, i) => {
-    if (keywords.includes(part)) {
-      return <span key={i} style={{ color: '#c792ea', fontWeight: 'bold' }}>{part}</span>;
-    }
-    if (part.startsWith('//') || part.startsWith('#')) {
-      return <span key={i} style={{ color: 'rgba(255, 255, 255, 0.35)', fontStyle: 'italic' }}>{part}</span>;
-    }
-    if (!isNaN(part) && part.trim() !== '') {
-      return <span key={i} style={{ color: '#f78c6c' }}>{part}</span>;
-    }
-    if (['{', '}', '(', ')', '[', ']', ';', ',', '.'].includes(part)) {
-      return <span key={i} style={{ color: '#89ddff' }}>{part}</span>;
-    }
-    return <span key={i} style={{ color: '#eeffff' }}>{part}</span>;
-  });
-
-  return (
-    <div style={{
-      display: 'flex',
-      background: isHighlighted ? 'rgba(124, 77, 255, 0.22)' : 'transparent',
-      borderLeft: isHighlighted ? '4px solid #7c4dff' : '4px solid transparent',
-      padding: '3px 12px',
-      fontFamily: '"Fira Code", monospace, "Courier New"',
-      fontSize: '0.78rem',
-      lineHeight: '1.5',
-      whiteSpace: 'pre',
-      transition: 'background 0.15s, border-left 0.15s'
-    }}>
-      {rendered}
-    </div>
-  );
-};
+import { ADDRESSES, GRAPH_EDGES, ALGO_CODE } from './memory3d/constants.js';
+import CodeLine from './memory3d/CodeLine.jsx';
+import { layoutList, layoutStack, layoutQueue, computeTreeLayout, layoutHeapArray, getBalanceFactor } from './memory3d/layoutHelpers.js';
 
 export default function MemoryVisualizer3D({ isFullscreen }) {
   // Navigation & Structure States
@@ -711,6 +35,8 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
 
   // Drag Interaction References
   const isDraggingRef = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const resetToInitialRef = useRef(null);
   const dragStartRef = useRef({ x: 0, y: 0 });
   const timerRef = useRef(null);
 
@@ -757,81 +83,15 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
 
   // Default initial data structure states
   useEffect(() => {
-    resetToInitial();
-    return () => stopPlayback();
+    const id = setTimeout(() => resetToInitialRef.current?.(), 0);
+    return () => {
+      clearTimeout(id);
+      stopPlayback();
+    };
   }, [structure]);
 
   const setActiveAddress = (addr) => {
     setFrames(prev => prev.map((f, idx) => idx === frameIndex ? { ...f, activeAddr: addr } : f));
-  };
-
-  // ────────────────────────────────────────────────────────────────
-  // DYNAMIC LAYOUT COORDINATE GENERATORS
-  // ────────────────────────────────────────────────────────────────
-  const layoutList = (nodes) => {
-    const n = Math.max(1, nodes.length);
-    return nodes.map((node, i) => ({
-      ...node,
-      x: 18 + i * (65 / n),
-      y: 50
-    }));
-  };
-
-  const layoutStack = (nodes) => {
-    return nodes.map((node, i) => ({
-      ...node,
-      x: 50,
-      y: 20 + i * 16
-    }));
-  };
-
-  const layoutQueue = (nodes) => {
-    const n = Math.max(1, nodes.length);
-    return nodes.map((node, i) => ({
-      ...node,
-      x: 18 + i * (65 / n),
-      y: 50
-    }));
-  };
-
-  const computeTreeLayout = (node, x = 50, y = 18, dx = 22, depth = 0) => {
-    if (!node) return [];
-    const current = {
-      addr: node.addr,
-      val: node.val,
-      left: node.left ? node.left.addr : 'NULL',
-      right: node.right ? node.right.addr : 'NULL',
-      x: x,
-      y: y,
-      delay: depth * 0.15
-    };
-    const leftNodes = computeTreeLayout(node.left, x - dx, y + 18, dx * 0.5, depth + 1);
-    const rightNodes = computeTreeLayout(node.right, x + dx, y + 18, dx * 0.5, depth + 1);
-    return [current, ...leftNodes, ...rightNodes];
-  };
-
-  const layoutHeapArray = (arr) => {
-    return arr.map((val, i) => {
-      const addr = ADDRESSES[i % ADDRESSES.length];
-      const d = Math.floor(Math.log2(i + 1));
-      const pos = i - (Math.pow(2, d) - 1);
-      const num = Math.pow(2, d);
-      const x = 50 + (pos - (num - 1) / 2) * (70 / Math.max(1, num));
-      const y = 18 + d * 18;
-      
-      const leftIdx = 2 * i + 1;
-      const rightIdx = 2 * i + 2;
-      
-      return {
-        addr: addr,
-        val: val,
-        left: leftIdx < arr.length ? ADDRESSES[leftIdx % ADDRESSES.length] : 'NULL',
-        right: rightIdx < arr.length ? ADDRESSES[rightIdx % ADDRESSES.length] : 'NULL',
-        x: x,
-        y: y,
-        delay: d * 0.15
-      };
-    });
   };
 
   // ────────────────────────────────────────────────────────────────
@@ -936,6 +196,9 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
     setFrames([firstFrame]);
     setFrameIndex(0);
   };
+  useEffect(() => {
+    resetToInitialRef.current = resetToInitial;
+  });
 
   // ────────────────────────────────────────────────────────────────
   // STEP FRAME GENERATORS FOR ALL DYNAMIC ACTIONS
@@ -2291,6 +1554,7 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
 
   const handleDragStart = (e) => {
     isDraggingRef.current = true;
+    setIsDragging(true);
     dragStartRef.current = { x: e.clientX, y: e.clientY };
   };
 
@@ -2307,6 +1571,7 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
 
   const handleDragEnd = () => {
     isDraggingRef.current = false;
+    setIsDragging(false);
   };
 
   // Resolve active code array for selected operation / language
@@ -2418,10 +1683,10 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
       `}</style>
 
       {/* Main Workspace Layout */}
-      <div className="visualizer-grid" style={{ display: 'flex', flexGrow: 1, gap: '14px', overflow: 'hidden', minHeight: 0 }}>
-        
+      <div className="visualizer-grid">
+
         {/* Panel 1: Controls Sidebar */}
-        <div className="controls-panel" style={{ width: '280px', display: 'flex', flexDirection: 'column', gap: '12px', flexShrink: 0 }}>
+        <div className="controls-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
           <div className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <h3 style={{ margin: 0, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span>🧊</span> DSA Hub Selector
@@ -2462,55 +1727,57 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
               )}
 
               {structure === 'bst' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <input 
-                      type="number"
-                      className="text-input"
-                      placeholder="Val"
-                      value={inputVal}
-                      onChange={e => setInputVal(e.target.value)}
-                      style={{ width: '60px', padding: '5px', fontSize: '0.8rem' }}
-                    />
-                    <button className="btn btn-primary btn-sm" style={{ flexGrow: 1 }} onClick={() => handleExecuteAction('insert')}>Insert</button>
-                    <button className="btn btn-secondary btn-sm" style={{ flexGrow: 1 }} onClick={() => handleExecuteAction('delete')}>Delete</button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                  <input
+                    type="number"
+                    className="text-input"
+                    placeholder="Enter value..."
+                    value={inputVal}
+                    onChange={e => setInputVal(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem' }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                    <button className="btn btn-primary btn-sm" onClick={() => handleExecuteAction('insert')}>Insert</button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => handleExecuteAction('delete')}>Delete</button>
                   </div>
-                  <button className="btn btn-secondary btn-sm" style={{ width: '100%', fontSize: '0.75rem', padding: '4px' }} onClick={() => handleExecuteAction('traverse')}>
-                    Run In-Order traversal
+                  <button className="btn btn-secondary btn-sm" style={{ width: '100%', fontSize: '0.76rem', padding: '6px' }} onClick={() => handleExecuteAction('traverse')}>
+                    Run In-Order Traversal
                   </button>
                 </div>
               )}
 
               {structure === 'avl' && (
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <input 
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                  <input
                     type="number"
                     className="text-input"
-                    placeholder="Val"
+                    placeholder="Enter value..."
                     value={inputVal}
                     onChange={e => setInputVal(e.target.value)}
-                    style={{ width: '60px', padding: '5px', fontSize: '0.8rem' }}
+                    style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem' }}
                   />
-                  <button className="btn btn-primary btn-sm" style={{ flexGrow: 1 }} onClick={() => handleExecuteAction('insert')}>Insert & Balance</button>
+                  <button className="btn btn-primary btn-sm" style={{ width: '100%' }} onClick={() => handleExecuteAction('insert')}>Insert &amp; Balance</button>
                 </div>
               )}
 
               {['list', 'doubly', 'stack', 'queue', 'heap'].includes(structure) && (
-                <div style={{ display: 'flex', gap: '6px', width: '100%' }}>
-                  <input 
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                  <input
                     type="number"
                     className="text-input"
-                    placeholder="Val"
+                    placeholder="Enter value..."
                     value={inputVal}
                     onChange={e => setInputVal(e.target.value)}
-                    style={{ width: '60px', padding: '5px', fontSize: '0.8rem' }}
+                    style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem' }}
                   />
-                  <button className="btn btn-primary btn-sm" style={{ flexGrow: 1 }} onClick={() => handleExecuteAction('insert')}>
-                    {structure === 'heap' ? 'Insert' : 'Insert/Push'}
-                  </button>
-                  <button className="btn btn-secondary btn-sm" style={{ flexGrow: 1 }} onClick={() => handleExecuteAction('delete')}>
-                    {structure === 'heap' ? 'Extract Min' : 'Delete/Pop'}
-                  </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                    <button className="btn btn-primary btn-sm" style={{ padding: '7px 8px', whiteSpace: 'nowrap' }} onClick={() => handleExecuteAction('insert')}>
+                      {structure === 'heap' ? 'Insert' : 'Insert / Push'}
+                    </button>
+                    <button className="btn btn-secondary btn-sm" style={{ padding: '7px 8px', whiteSpace: 'nowrap' }} onClick={() => handleExecuteAction('delete')}>
+                      {structure === 'heap' ? 'Extract Min' : 'Delete / Pop'}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -2535,7 +1802,7 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
               
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                 <span>Camera Height:</span>
-                <span>{rotation.x}°</span>
+                <span>{Number(rotation.x).toFixed(1)}°</span>
               </div>
               <input type="range" min="-10" max="65" value={rotation.x} onChange={e => setRotation(prev => ({ ...prev, x: parseInt(e.target.value) }))} style={{ cursor: 'pointer' }} />
 
@@ -2549,15 +1816,15 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
           <div className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <h3 style={{ margin: 0, fontSize: '0.86rem', color: 'var(--accent-cyan)' }}>⏳ Trace Playback</h3>
             
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-              <button className="playback-btn" disabled={frameIndex === 0} onClick={() => setFrameIndex(prev => prev - 1)}>
-                ◀ Step
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems: 'center', gap: '6px' }}>
+              <button className="playback-btn" style={{ whiteSpace: 'nowrap', padding: '6px 10px', fontSize: '0.76rem' }} disabled={frameIndex === 0} onClick={() => setFrameIndex(prev => prev - 1)}>
+                ◀ Prev
               </button>
-              <button className="playback-btn" onClick={() => setIsPlaying(!isPlaying)} style={{ flexGrow: 1, fontWeight: 'bold' }}>
-                {isPlaying ? '⏸ Pause' : '▶ Auto-Play'}
+              <button className="playback-btn" onClick={() => setIsPlaying(!isPlaying)} style={{ fontWeight: 700, whiteSpace: 'nowrap', padding: '6px 10px', fontSize: '0.76rem' }}>
+                {isPlaying ? '⏸ Pause' : '▶ Play'}
               </button>
-              <button className="playback-btn" disabled={frameIndex >= frames.length - 1} onClick={() => setFrameIndex(prev => prev + 1)}>
-                Step ▶
+              <button className="playback-btn" style={{ whiteSpace: 'nowrap', padding: '6px 10px', fontSize: '0.76rem' }} disabled={frameIndex >= frames.length - 1} onClick={() => setFrameIndex(prev => prev + 1)}>
+                Next ▶
               </button>
             </div>
 
@@ -2621,7 +1888,7 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
                 transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg) scale(${zoom})`,
                 transformStyle: 'preserve-3d',
                 boxShadow: '0 25px 60px rgba(0,0,0,0.65)',
-                transition: isDraggingRef.current ? 'none' : 'transform 0.4s cubic-bezier(0.1, 0.8, 0.3, 1)'
+                transition: isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.1, 0.8, 0.3, 1)'
               }}
             >
               {/* Stack segment (Left) */}
@@ -2846,7 +2113,7 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
                         color: 'var(--text-primary)',
                         cursor: 'pointer',
                         zIndex: 5,
-                        width: '120px',
+                        width: '104px',
                         backdropFilter: 'blur(8px)',
                         transformStyle: 'preserve-3d',
                         transition: 'border 0.2s, box-shadow 0.2s, left 0.4s cubic-bezier(0.2,0.8,0.2,1), top 0.4s cubic-bezier(0.2,0.8,0.2,1)'
@@ -2927,27 +2194,25 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
         </div>
 
         {/* Panel 3: Side-by-side Code Execution Panel */}
-        <div className="code-panel" style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '12px', flexShrink: 0 }}>
-          <div className="card" style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px', overflow: 'hidden' }}>
+        <div className="code-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
+          <div className="card" style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px', overflow: 'hidden', minWidth: 0 }}>
             <h3 style={{ margin: 0, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span>💻</span> Code Execution Panel
             </h3>
 
             {/* Language Switcher Tabs */}
-            <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-input)', padding: '3px', borderRadius: '6px', border: '1px solid var(--border-glass)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', background: 'var(--bg-input)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
               {['cpp', 'python', 'js', 'java'].map((lang) => (
                 <button
                   key={lang}
                   className={`lang-tab ${selectedLang === lang ? 'active' : ''}`}
                   onClick={() => setSelectedLang(lang)}
                   style={{
-                    flexGrow: 1,
-                    background: 'transparent',
-                    border: 'none',
-                    padding: '4px 6px',
-                    fontSize: '0.7rem',
-                    borderRadius: '4px',
-                    cursor: 'pointer'
+                    padding: '5px 4px',
+                    fontSize: '0.72rem',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {lang === 'cpp' ? 'C++' : lang === 'js' ? 'JS' : lang === 'python' ? 'Python' : 'Java'}
@@ -2963,8 +2228,9 @@ export default function MemoryVisualizer3D({ isFullscreen }) {
               borderRadius: '8px',
               padding: '12px 0',
               overflowY: 'auto',
-              fontFamily: '"Fira Code", monospace',
-              fontSize: '0.78rem'
+              overflowX: 'auto',
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.74rem'
             }}>
               {codeLines.length > 0 ? (
                 codeLines.map((lineText, idx) => (

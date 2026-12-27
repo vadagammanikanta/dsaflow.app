@@ -1,37 +1,28 @@
-// api/import-problem.js — Serverless endpoint to import LeetCode/GFG problems using AI knowledge and URL parsing
+import { parseAllowedProblemUrl, validateImportedProblem } from '../shared/validation.js';
+import { callGroqWithFallback } from './_lib/ai.js';
+import { optionalAuth } from './_lib/auth.js';
+import { ensureObjectBody, getClientIp, handlePreflight } from './_lib/http.js';
+import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (handlePreflight(req, res, ['POST'])) return;
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-
-  const { url } = req.body;
-  if (!url) {
-    return res.status(400).json({ error: 'Missing problem URL.' });
+  const body = ensureObjectBody(req);
+  const parsed = parseAllowedProblemUrl(body.url);
+  if (!parsed.valid) {
+    return res.status(400).json({ error: parsed.error });
   }
 
-  // Extract slug/name to help the LLM
-  let slug = '';
-  try {
-    const parsedUrl = new URL(url);
-    const paths = parsedUrl.pathname.split('/').filter(Boolean);
-    if (parsedUrl.hostname.includes('leetcode.com')) {
-      const idx = paths.indexOf('problems');
-      if (idx !== -1 && paths[idx + 1]) {
-        slug = paths[idx + 1];
-      }
-    } else if (parsedUrl.hostname.includes('geeksforgeeks.org')) {
-      if (paths[0] && paths[0] !== 'problems') {
-        slug = paths[0];
-      } else if (paths[1]) {
-        slug = paths[1];
-      }
-    }
-  } catch (e) {
-    slug = url;
+  const user = await optionalAuth(req);
+  const limit = await checkRateLimit({
+    namespace: 'import_problem',
+    key: user ? `uid:${user.uid}` : `ip:${getClientIp(req)}`,
+    maxRequests: 10,
+    windowMs: 15 * 60 * 1000,
+  });
+  applyRateLimitHeaders(res, limit);
+  if (!limit.allowed) {
+    return res.status(429).json({ error: 'Too many import requests. Please wait before importing more problems.' });
   }
 
   const apiKey = process.env.GROQ_API_KEY;
@@ -53,82 +44,62 @@ export default async function handler(req, res) {
     "java": "Starter signature for Java class Solution"
   },
   "drivers": {
-    "javascript": "Full driver code that reads input from standard input (stdin), parses arguments, calls the starter function, and prints output as JSON/plain string matching the expected outputs.",
-    "python": "Full driver code that reads from sys.stdin, parses parameters, calls the function, and prints output as JSON/string.",
+    "javascript": "Full driver code that reads input from standard input (stdin), parses arguments, calls the starter function, and prints output.",
+    "python": "Full driver code that reads from sys.stdin, parses parameters, calls the function, and prints output.",
     "cpp": "Full driver code in C++ with main() reading from std::cin, calling Solution class, and printing result.",
-    "java": "Full driver code in Java class Main with main() reading from BufferedReader, calling Solution class, and printing result."
+    "java": "Full driver code in Java public class Main with main() reading from BufferedReader, calling Solution class, and printing result."
   },
   "testCases": [
-    {
-      "input": "First test case input lines (stdin parameters separated by newline)",
-      "expectedOutput": "Expected output from the driver for this test case",
-      "isHidden": false
-    },
-    {
-      "input": "Second test case input lines",
-      "expectedOutput": "Expected output from the driver for this testcase",
-      "isHidden": false
-    },
-    {
-      "input": "Third hidden test case input lines",
-      "expectedOutput": "Expected output",
-      "isHidden": true
-    }
+    { "input": "First test case stdin", "expectedOutput": "Expected stdout", "isHidden": false },
+    { "input": "Second test case stdin", "expectedOutput": "Expected stdout", "isHidden": false }
   ]
 }
 
-Instructions:
-1. Use your knowledge of the problem name, slug, or URL to retrieve the correct problem details.
-2. The code templates must be syntactically correct.
-3. The drivers must exactly read parameters from standard input (stdin) line by line, split, JSON parse (or custom parsing), call the solver, and format the output. Refer to standard inputs in the testCases. For example, if a function takes an array and a target, the input can be:
-[2,7,11,15]
-9
-The driver reads the first line as array, second as target.
-4. Output MUST be ONLY the raw JSON string. Do not wrap in markdown \`\`\`json blocks. Do not write text before or after the JSON.`;
+Output MUST be ONLY the raw JSON string. Do not wrap in markdown code fences.`;
 
   try {
-    const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Import the problem from URL: ${url} (extracted slug: ${slug})` }
-        ],
-        temperature: 0.1,
-        max_tokens: 4000,
-        stream: false
-      })
+    const groqResult = await callGroqWithFallback({
+      apiKey,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `Import the problem from URL: ${parsed.url} (extracted slug: ${parsed.slug})` },
+      ],
+      temperature: 0.1,
+      maxTokens: 4000,
+      timeoutMs: 30_000,
     });
 
-    if (!groqRes.ok) {
-      const errText = await groqRes.text();
-      return res.status(groqRes.status).json({ error: `Groq API returned: ${errText}` });
+    if (!groqResult.ok) {
+      return res.status(groqResult.statusCode).json({ error: groqResult.error });
     }
 
-    const data = await groqRes.json();
+    const data = groqResult.data;
     let reply = (data.choices?.[0]?.message?.content || '').trim();
-
-    // Remove markdown code blocks if the model wrapped it anyway
     if (reply.startsWith('```')) {
       reply = reply.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
     }
 
-    // Attempt to validate JSON
-    let parsedProblem;
+    let rawProblem;
     try {
-      parsedProblem = JSON.parse(reply);
-    } catch (parseErr) {
-      console.error('Failed to parse AI output as JSON:', reply);
-      return res.status(502).json({ error: 'Failed to generate clean JSON structure for the problem. Try again.' });
+      rawProblem = JSON.parse(reply);
+    } catch {
+      return res.status(502).json({ error: 'Failed to generate valid JSON structure for the problem. Please try again.' });
     }
 
-    return res.status(200).json({ success: true, problem: parsedProblem });
+    const validated = validateImportedProblem(rawProblem);
+    if (!validated.valid) {
+      return res.status(502).json({
+        error: `Generated problem failed schema validation: ${validated.error}`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      problem: validated.problem,
+      notice: 'AI-generated problem draft — review description and test cases before relying on results.',
+    });
   } catch (err) {
+    console.error('[import-problem] Error:', err.message);
     return res.status(500).json({ error: `Import failed: ${err.message}` });
   }
 }

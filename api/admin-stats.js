@@ -1,108 +1,119 @@
-// Admin Stats — uses Firebase Admin SDK to bypass Firestore security rules
-// Protected by ADMIN_SECRET env variable
-// Requires FIREBASE_SERVICE_ACCOUNT env var (JSON string of service account key)
+// Admin Stats — POST-only authenticated endpoint (never passes secret in URL query strings).
+// Calculates revenue strictly from verified payment_ledger entries minus refunds.
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getAdminDb, hasServiceAccount } from './_lib/firebase.js';
+import { ensureObjectBody, handlePreflight, verifyAdminRequest } from './_lib/http.js';
 
-function getAdminDb() {
-  // Avoid re-initializing on hot reload
-  if (getApps().length === 0) {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
-    initializeApp({ credential: cert(serviceAccount) });
-  }
-  return getFirestore();
-}
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (handlePreflight(req, res, ['POST'])) return;
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET')    return res.status(405).json({ error: 'Method not allowed' });
-
-  // ── Security ──────────────────────────────────────────────────────────
-  const adminSecret = process.env.ADMIN_SECRET;
-  const providedKey = req.query.key;
-  if (!adminSecret || providedKey !== adminSecret) {
-    return res.status(401).json({ error: 'Unauthorized. Provide ?key=YOUR_ADMIN_SECRET' });
+  const authCheck = verifyAdminRequest(req);
+  if (!authCheck.authorized) {
+    return res.status(authCheck.status).json({ error: authCheck.error });
+  }
+  if (!hasServiceAccount()) {
+    return res.status(503).json({ error: 'FIREBASE_SERVICE_ACCOUNT env variable not set.' });
   }
 
-  // ── Firebase Service Account check ────────────────────────────────────
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-    return res.status(500).json({
-      error: 'FIREBASE_SERVICE_ACCOUNT env variable not set.',
-      setup: 'Go to Firebase Console → Project Settings → Service Accounts → Generate New Private Key → Paste the JSON as FIREBASE_SERVICE_ACCOUNT in Vercel Environment Variables.'
-    });
-  }
+  const body = ensureObjectBody(req);
+  const pageSize = Math.min(Math.max(Number(body.limit) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+  const cursor = typeof body.cursor === 'string' && body.cursor.trim() ? body.cursor.trim() : null;
 
   try {
     const db = getAdminDb();
-    const snapshot = await db.collection('users').get();
+    const now = Date.now();
 
-    const users = snapshot.docs.map(doc => {
+    // Server-side count aggregations (avoids loading every document into memory for summary KPIs)
+    const usersCol = db.collection('users');
+    const [totalCountSnap, paidCountSnap, activeTrialSnap] = await Promise.all([
+      usersCol.count().get(),
+      usersCol.where('isPaid', '==', true).count().get(),
+      usersCol.where('isPaid', '==', false).where('trialExpiry', '>', now).count().get(),
+    ]);
+
+    const totalUsers = totalCountSnap.data().count;
+    const upgradedMembers = paidCountSnap.data().count;
+    const freeTrialActive = activeTrialSnap.data().count;
+    const freeTrialExpired = Math.max(0, totalUsers - upgradedMembers - freeTrialActive);
+
+    // Revenue strictly from verified Razorpay payment ledger (excludes manual admin upgrades!)
+    const ledgerSnap = await db.collection('payment_ledger').where('status', 'in', ['captured', 'refunded']).get();
+    let grossPaise = 0;
+    let refundedPaise = 0;
+    let verifiedPaymentCount = 0;
+
+    for (const doc of ledgerSnap.docs) {
+      const entry = doc.data();
+      if (entry.status === 'captured') {
+        grossPaise += Number(entry.amount) || 0;
+        verifiedPaymentCount++;
+      } else if (entry.status === 'refunded') {
+        refundedPaise += Number(entry.refundedAmount || entry.amount) || 0;
+      }
+    }
+    const netRevenueInr = Math.max(0, grossPaise - refundedPaise) / 100;
+
+    // Paginated user listing
+    let userQuery = usersCol.orderBy('signupDate', 'desc').limit(pageSize + 1);
+    if (cursor) {
+      const cursorSnap = await usersCol.doc(cursor).get();
+      if (cursorSnap.exists) {
+        userQuery = userQuery.startAfter(cursorSnap);
+      }
+    }
+    const pageSnap = await userQuery.get();
+    const hasMore = pageSnap.docs.length > pageSize;
+    const pageDocs = hasMore ? pageSnap.docs.slice(0, pageSize) : pageSnap.docs;
+    const nextCursor = hasMore ? pageDocs[pageDocs.length - 1].id : null;
+
+    const users = pageDocs.map(doc => {
       const d = doc.data();
+      const isPaid = Boolean(d.isPaid);
       return {
-        docId:            doc.id,
-        uid:              d.uid             || doc.id,
-        name:             d.name            || 'Unknown',
-        email:            d.email           || '',
-        whatsapp:         d.whatsapp        || '',
-        isPaid:           d.isPaid          || false,
-        paymentId:        d.paymentId       || null,
-        paymentDate:      d.paymentDate     || null,
-        signupDate:       d.signupDate      || null,
-        trialExpiry:      d.trialExpiry     || null,
+        docId: doc.id,
+        uid: d.uid || doc.id,
+        name: d.name || 'Unknown',
+        email: d.email || '',
+        whatsapp: d.whatsapp || '',
+        isPaid,
+        paymentVerified: Boolean(d.paymentVerified),
+        paymentId: d.paymentId || null,
+        paymentDate: d.paymentDate ? new Date(d.paymentDate).toLocaleString('en-IN') : null,
+        signupDate: d.signupDate ? new Date(d.signupDate).toLocaleString('en-IN') : null,
+        status: isPaid ? 'Premium' : (d.trialExpiry && d.trialExpiry > now ? 'Trial Active' : 'Trial Expired'),
         completedLessons: d.completedLessons || [],
-        quizHighScore:    d.quizHighScore    || 0,
+        quizHighScore: d.quizHighScore || 0,
         selectedLanguage: d.selectedLanguage || 'javascript',
-        lastSynced:       d.lastSynced       || null,
+        lastSynced: d.lastSynced ? new Date(d.lastSynced).toLocaleString('en-IN') : null,
       };
     });
 
-    const upgradedUsers = users.filter(u => u.isPaid);
-    const freeUsers     = users.filter(u => !u.isPaid);
-    const now           = Date.now();
-    const trialActive   = freeUsers.filter(u => u.trialExpiry && u.trialExpiry > now);
-    const trialExpired  = freeUsers.filter(u => !u.trialExpiry || u.trialExpiry <= now);
-
     return res.status(200).json({
       summary: {
-        totalUsers:       users.length,
-        upgradedMembers:  upgradedUsers.length,
-        freeTrialActive:  trialActive.length,
-        freeTrialExpired: trialExpired.length,
-        revenue:          `₹${upgradedUsers.length * 99}`,
-        generatedAt:      new Date().toISOString()
+        totalUsers,
+        upgradedMembers,
+        verifiedPaymentCount,
+        freeTrialActive,
+        freeTrialExpired,
+        revenue: `₹${netRevenueInr.toFixed(0)}`,
+        revenuePaise: Math.max(0, grossPaise - refundedPaise),
+        refundedPaise,
+        generatedAt: new Date(now).toISOString(),
       },
-      upgradedMembers: upgradedUsers.map(u => ({
-        name:             u.name,
-        email:            u.email,
-        whatsapp:         u.whatsapp,
-        paymentId:        u.paymentId,
-        paymentDate:      u.paymentDate ? new Date(u.paymentDate).toLocaleString('en-IN') : null,
-        signupDate:       u.signupDate  ? new Date(u.signupDate).toLocaleString('en-IN')  : null,
-        completedLessons: u.completedLessons,
-        quizHighScore:    u.quizHighScore,
-        selectedLanguage: u.selectedLanguage,
-        lastSynced:       u.lastSynced ? new Date(u.lastSynced).toLocaleString('en-IN') : null,
-      })),
-      freeUsers: freeUsers.map(u => ({
-        name:             u.name,
-        email:            u.email,
-        whatsapp:         u.whatsapp,
-        status:           u.trialExpiry && u.trialExpiry > now ? '🟡 Trial Active' : '🔴 Trial Expired',
-        signupDate:       u.signupDate ? new Date(u.signupDate).toLocaleString('en-IN') : null,
-        completedLessons: u.completedLessons,
-        quizHighScore:    u.quizHighScore,
-        selectedLanguage: u.selectedLanguage,
-        lastSynced:       u.lastSynced ? new Date(u.lastSynced).toLocaleString('en-IN') : null,
-      }))
+      users,
+      upgradedMembers: users.filter(u => u.isPaid),
+      freeUsers: users.filter(u => !u.isPaid),
+      pagination: {
+        limit: pageSize,
+        hasMore,
+        nextCursor,
+      },
     });
-
   } catch (err) {
-    console.error('[admin-stats] Firestore error:', err);
+    console.error('[admin-stats] Error:', err.message);
     return res.status(500).json({ error: `Firestore error: ${err.message}` });
   }
 }

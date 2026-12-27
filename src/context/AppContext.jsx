@@ -2,32 +2,23 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { curriculum } from '../../modules/learning/content_a2z';
 import { useAuth } from './AuthContext';
 import { syncProgressToCloud, loadProgressFromCloud } from '../../modules/auth/auth.js';
+import {
+  todayStr,
+  yesterdayStr,
+  getIsoWeekKey,
+  computeStreak,
+  getLocalDayOfYear,
+  daysUntilDateKey,
+} from '../../shared/dates.js';
+import { readScopedJson, writeScopedJson, STORAGE_KEYS } from '../services/storage.js';
 
 const AppContext = createContext();
 
-// ── Streak helpers ────────────────────────────────────────
-function todayStr() {
-  return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
-}
-function yesterdayStr() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-export function getWeekKey() {
-  const d = new Date();
-  const start = new Date(d.setDate(d.getDate() - d.getDay()));
-  return `${start.getFullYear()}-W${String(Math.ceil((start.getDate()) / 7)).padStart(2,'0')}`;
-}
-function computeStreak(lastActive, currentStreak) {
-  const today = todayStr();
-  const yesterday = yesterdayStr();
-  if (lastActive === today) return currentStreak;          // already counted today
-  if (lastActive === yesterday) return currentStreak + 1; // consecutive day
-  return 1;                                                // streak broken, restart
+export function getWeekKey(now = new Date()) {
+  return getIsoWeekKey(now);
 }
 
-// ── POTD rotation — deterministic by date ──────────────────
+// ── POTD rotation — deterministic by local calendar day ────
 const POTD_POOL = [
   { id: 'potd-1', title: 'Two Sum', difficulty: 'Easy', pattern: 'HashMap', link: 'https://leetcode.com/problems/two-sum/', companies: ['Amazon','Google','Facebook'] },
   { id: 'potd-2', title: 'Best Time to Buy and Sell Stock', difficulty: 'Easy', pattern: 'Sliding Window', link: 'https://leetcode.com/problems/best-time-to-buy-and-sell-stock/', companies: ['Amazon','Microsoft'] },
@@ -61,13 +52,12 @@ const POTD_POOL = [
   { id: 'potd-30', title: 'Rotate Image', difficulty: 'Medium', pattern: 'Matrix', link: 'https://leetcode.com/problems/rotate-image/', companies: ['Amazon','Microsoft','Apple'] },
 ];
 
-export function getTodayPOTD() {
-  const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+export function getTodayPOTD(now = new Date()) {
+  const dayOfYear = getLocalDayOfYear(now);
   return POTD_POOL[dayOfYear % POTD_POOL.length];
 }
 export { POTD_POOL };
 
-// ── Badge definitions ──────────────────────────────────────
 export const BADGES = [
   { id: 'first_blood', icon: '🔰', name: 'First Blood', desc: 'Solve your first problem', color: '#06b6d4' },
   { id: 'on_fire', icon: '🔥', name: 'On Fire', desc: 'Reach a 7-day streak', color: '#f97316' },
@@ -99,212 +89,166 @@ export function computeBadges(appState) {
   if (potdStreak >= 7 && !earned.has('potd_week')) newEarned.push('potd_week');
   if (modulesComplete >= 30 && problemsSolved >= 50 && !earned.has('faang_ready')) newEarned.push('faang_ready');
   if (streak >= 30 && !earned.has('streak_30')) newEarned.push('streak_30');
-  // night owl: if current hour is >= 22
   if (new Date().getHours() >= 22 && !earned.has('night_owl')) newEarned.push('night_owl');
 
   return newEarned;
 }
 
-export function AppProvider({ children }) {
-  const { user } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [appState, setAppState] = useState(() => {
-    const saved = localStorage.getItem('dsaflow_app_state')
-      || localStorage.getItem('dsa_app_state'); // backwards compat
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
+const VALID_LESSON_IDS = new Set(curriculum.map(c => c.id));
 
-        // Sanitize completed lessons
-        const validLessonIds = new Set(curriculum.map(c => c.id));
-        parsed.completedLessons = (parsed.completedLessons || []).filter(id => validLessonIds.has(id));
+function createEmptyAppState() {
+  return {
+    completedLessons: [],
+    solvedProblems: {},
+    bookmarkedProblems: {},
+    patternProgress: {},
+    patternNotes: {},
+    quizHighScore: 0,
+    selectedLanguage: 'javascript',
+    activeDifficulty: 'all',
+    activeLessonId: 'language-syntax',
+    dayStreak: 1,
+    lastActiveDate: todayStr(),
+    interviewDate: null,
+    notes: {},
+    potdSolved: {},
+    potdStreak: 0,
+    potdLastDate: null,
+    earnedBadges: [],
+    newBadges: [],
+    leaderboardName: '',
+    notifEnabled: false,
+    weeklyScores: {},
+  };
+}
 
-        // Ensure activeLessonId is valid
-        if (!validLessonIds.has(parsed.activeLessonId)) {
-          parsed.activeLessonId = 'language-syntax';
-        }
+function sanitizeAndRefreshState(raw) {
+  const base = createEmptyAppState();
+  if (!raw || typeof raw !== 'object') return base;
 
-        // Compute streak on load
-        const today = todayStr();
-        const lastActive = parsed.lastActiveDate || null;
-        const currentStreak = parsed.dayStreak || 0;
-        if (lastActive !== today) {
-          parsed.dayStreak = computeStreak(lastActive, currentStreak);
-          parsed.lastActiveDate = today;
-          
-          // Check for badge unlocks on streak increase
-          const newlyEarned = computeBadges(parsed);
-          if (newlyEarned.length > 0) {
-            parsed.earnedBadges = [...(parsed.earnedBadges || []), ...newlyEarned];
-            parsed.newBadges = newlyEarned;
-          }
-        }
-
-        return parsed;
-      } catch { /* ignore parse errors */ }
-    }
-    return {
-      completedLessons: [],
-      solvedProblems: {},           // { problemId: true }
-      bookmarkedProblems: {},       // { problemId: true }
-      patternProgress: {},          // { patternId: { done: [idx,...] } }
-      patternNotes: {},             // { 'patternId-problemIdx': 'note text' }
-      quizHighScore: 0,
-      selectedLanguage: 'javascript',
-      activeDifficulty: 'all',
-      activeLessonId: 'language-syntax',
-      dayStreak: 1,
-      lastActiveDate: todayStr(),
-      interviewDate: null,          // "YYYY-MM-DD"
-      notes: {},                    // { lessonId: "text..." }
-      potdSolved: {},               // { 'YYYY-MM-DD': potdId }
-      potdStreak: 0,
-      potdLastDate: null,
-      earnedBadges: [],             // ['first_blood', 'on_fire', ...]
-      newBadges: [],                // newly earned badges for toast
-      leaderboardName: '',          // display name for leaderboard
-      notifEnabled: false,
-      weeklyScores: {},             // { 'YYYY-Www': { problems, modules, streak } }
-    };
-  });
-
-  const silentReset = () => {
-    setAppState({
-      completedLessons: [],
-      solvedProblems: {},
-      bookmarkedProblems: {},
-      patternProgress: {},
-      patternNotes: {},
-      quizHighScore: 0,
-      selectedLanguage: 'javascript',
-      activeDifficulty: 'all',
-      activeLessonId: 'language-syntax',
-      dayStreak: 1,
-      lastActiveDate: todayStr(),
-      interviewDate: null,
-      notes: {},
-      potdSolved: {},
-      potdStreak: 0,
-      potdLastDate: null,
-      earnedBadges: [],
-      newBadges: [],
-      leaderboardName: '',
-      notifEnabled: false,
-      weeklyScores: {},
-    });
+  const merged = {
+    ...base,
+    ...raw,
+    completedLessons: (raw.completedLessons || []).filter(id => VALID_LESSON_IDS.has(id)),
+    activeLessonId: VALID_LESSON_IDS.has(raw.activeLessonId) ? raw.activeLessonId : 'language-syntax',
   };
 
-  const lastUidRef = useRef(user ? user.uid : null);
-
-  // Clear progress state on logout
-  useEffect(() => {
-    const prevUid = lastUidRef.current;
-    const currentUid = user ? user.uid : null;
-    
-    if (prevUid && !currentUid) {
-      console.info('[dsaflow.app] User logged out. Wiping progress state.');
-      silentReset();
+  const today = todayStr();
+  const lastActive = merged.lastActiveDate || null;
+  if (lastActive !== today) {
+    merged.dayStreak = computeStreak(lastActive, merged.dayStreak || 0);
+    merged.lastActiveDate = today;
+    const newlyEarned = computeBadges(merged);
+    if (newlyEarned.length > 0) {
+      merged.earnedBadges = Array.from(new Set([...(merged.earnedBadges || []), ...newlyEarned]));
+      merged.newBadges = newlyEarned;
     }
-    lastUidRef.current = currentUid;
-  }, [user]);
+  }
+  return merged;
+}
 
-  // Load progress from cloud on user change (login/switch)
+function loadScopedAppState(uid) {
+  if (!uid) return createEmptyAppState();
+  const parsed = readScopedJson(STORAGE_KEYS.APP_STATE, uid, null);
+  return sanitizeAndRefreshState(parsed);
+}
+
+export function AppProvider({ children }) {
+  const { user } = useAuth();
+  const currentUid = user?.uid || null;
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [appState, setAppState] = useState(() => createEmptyAppState());
+  // Tracks which UID has completed cloud hydration so we NEVER push stale
+  // state from a previous user into a newly signed-in user's Firestore doc.
+  const [hydratedUid, setHydratedUid] = useState(null);
+  const activeUidRef = useRef(currentUid);
+
+  // On UID change (login, logout, account switch): reset/load UID-scoped state FIRST,
+  // hydrate from Firestore with stale-request cancellation, and only then enable sync.
   useEffect(() => {
-    const fetchCloudProgress = async () => {
-      if (user && user.uid) {
-        console.info('[dsaflow.app] Fetching progress from cloud...');
-        const cloudData = await loadProgressFromCloud(user.uid);
-        if (cloudData) {
-          console.info('[dsaflow.app] Merging cloud progress:', cloudData);
-          setAppState(prev => {
-            const completedLessons = Array.from(new Set([
-              ...(prev.completedLessons || []),
-              ...(cloudData.completedLessons || [])
-            ]));
-            
-            const earnedBadges = Array.from(new Set([
-              ...(prev.earnedBadges || []),
-              ...(cloudData.earnedBadges || [])
-            ]));
+    activeUidRef.current = currentUid;
+    let cancelled = false;
 
-            const solvedProblems = {
-              ...(prev.solvedProblems || {}),
-              ...(cloudData.solvedProblems || {})
-            };
-            const bookmarkedProblems = {
-              ...(prev.bookmarkedProblems || {}),
-              ...(cloudData.bookmarkedProblems || {})
-            };
-            const patternProgress = {
-              ...(prev.patternProgress || {}),
-              ...(cloudData.patternProgress || {})
-            };
-            const patternNotes = {
-              ...(prev.patternNotes || {}),
-              ...(cloudData.patternNotes || {})
-            };
-            const notes = {
-              ...(prev.notes || {}),
-              ...(cloudData.notes || {})
-            };
-            const potdSolved = {
-              ...(prev.potdSolved || {}),
-              ...(cloudData.potdSolved || {})
-            };
-            const weeklyScores = {
-              ...(prev.weeklyScores || {}),
-              ...(cloudData.weeklyScores || {})
-            };
+    if (!currentUid) {
+      const resetId = setTimeout(() => {
+        if (cancelled) return;
+        setHydratedUid(null);
+        setAppState(createEmptyAppState());
+      }, 0);
+      return () => {
+        cancelled = true;
+        clearTimeout(resetId);
+      };
+    }
 
-            // Sanitize completed lessons
-            const validLessonIds = new Set(curriculum.map(c => c.id));
-            const sanitizedLessons = completedLessons.filter(id => validLessonIds.has(id));
+    // Immediately switch React state to THIS user's isolated local cache (never previous user's state).
+    const localUserState = loadScopedAppState(currentUid);
 
-            const activeLessonId = validLessonIds.has(cloudData.activeLessonId) 
-              ? cloudData.activeLessonId 
-              : prev.activeLessonId || 'language-syntax';
-
-            return {
-              ...prev,
-              completedLessons: sanitizedLessons,
-              solvedProblems,
-              bookmarkedProblems,
-              patternProgress,
-              patternNotes,
-              notes,
-              potdSolved,
-              weeklyScores,
-              earnedBadges,
-              quizHighScore: Math.max(prev.quizHighScore || 0, cloudData.quizHighScore || 0),
-              selectedLanguage: cloudData.selectedLanguage || prev.selectedLanguage || 'javascript',
-              dayStreak: Math.max(prev.dayStreak || 1, cloudData.dayStreak || 1),
-              potdStreak: Math.max(prev.potdStreak || 0, cloudData.potdStreak || 0),
-              interviewDate: cloudData.interviewDate || prev.interviewDate,
-              leaderboardName: cloudData.leaderboardName || prev.leaderboardName || '',
-              notifEnabled: !!cloudData.notifEnabled || !!prev.notifEnabled,
-              activeLessonId
-            };
-          });
-        }
+    (async () => {
+      if (!cancelled && activeUidRef.current === currentUid) {
+        setHydratedUid(null);
+        setAppState(localUserState);
       }
-    };
-    fetchCloudProgress();
-  }, [user]);
+      const cloudData = await loadProgressFromCloud(currentUid);
+      if (cancelled || activeUidRef.current !== currentUid) return;
 
-  // Persist on every change
+      if (cloudData) {
+        // Hydrate strictly from cloudData merged only with THIS user's own scoped cache.
+        const cloudSanitized = sanitizeAndRefreshState({
+          ...localUserState,
+          completedLessons: Array.from(new Set([
+            ...(localUserState.completedLessons || []),
+            ...(cloudData.completedLessons || []),
+          ])),
+          earnedBadges: Array.from(new Set([
+            ...(localUserState.earnedBadges || []),
+            ...(cloudData.earnedBadges || []),
+          ])),
+          solvedProblems: { ...(localUserState.solvedProblems || {}), ...(cloudData.solvedProblems || {}) },
+          bookmarkedProblems: { ...(localUserState.bookmarkedProblems || {}), ...(cloudData.bookmarkedProblems || {}) },
+          patternProgress: { ...(localUserState.patternProgress || {}), ...(cloudData.patternProgress || {}) },
+          patternNotes: { ...(localUserState.patternNotes || {}), ...(cloudData.patternNotes || {}) },
+          notes: { ...(localUserState.notes || {}), ...(cloudData.notes || {}) },
+          potdSolved: { ...(localUserState.potdSolved || {}), ...(cloudData.potdSolved || {}) },
+          weeklyScores: { ...(localUserState.weeklyScores || {}), ...(cloudData.weeklyScores || {}) },
+          quizHighScore: Math.max(localUserState.quizHighScore || 0, cloudData.quizHighScore || 0),
+          selectedLanguage: cloudData.selectedLanguage || localUserState.selectedLanguage || 'javascript',
+          activeDifficulty: cloudData.activeDifficulty || localUserState.activeDifficulty || 'all',
+          activeLessonId: VALID_LESSON_IDS.has(cloudData.activeLessonId)
+            ? cloudData.activeLessonId
+            : localUserState.activeLessonId,
+          dayStreak: Math.max(localUserState.dayStreak || 1, cloudData.dayStreak || 1),
+          lastActiveDate: cloudData.lastActiveDate || localUserState.lastActiveDate,
+          potdStreak: Math.max(localUserState.potdStreak || 0, cloudData.potdStreak || 0),
+          potdLastDate: cloudData.potdLastDate || localUserState.potdLastDate,
+          interviewDate: cloudData.interviewDate || localUserState.interviewDate,
+          leaderboardName: cloudData.leaderboardName || localUserState.leaderboardName || '',
+          notifEnabled: Boolean(cloudData.notifEnabled || localUserState.notifEnabled),
+        });
+        setAppState(cloudSanitized);
+        writeScopedJson(STORAGE_KEYS.APP_STATE, currentUid, cloudSanitized);
+      }
+
+      setHydratedUid(currentUid);
+    })();
+
+    return () => { cancelled = true; };
+  }, [currentUid]);
+
+  // Persist ONLY after cloud hydration for the exact active UID completes.
   useEffect(() => {
-    localStorage.setItem('dsaflow_app_state', JSON.stringify(appState));
-    if (user && user.uid) {
-      syncProgressToCloud(user.uid, appState);
-    }
-  }, [appState, user]);
+    if (!currentUid || hydratedUid !== currentUid) return;
+    writeScopedJson(STORAGE_KEYS.APP_STATE, currentUid, appState);
+    syncProgressToCloud(currentUid, appState);
+  }, [appState, currentUid, hydratedUid]);
 
   const checkAndAwardBadges = (state) => {
     const newlyEarned = computeBadges(state);
     if (newlyEarned.length > 0) {
       return {
         ...state,
-        earnedBadges: [...(state.earnedBadges || []), ...newlyEarned],
+        earnedBadges: Array.from(new Set([...(state.earnedBadges || []), ...newlyEarned])),
         newBadges: newlyEarned,
       };
     }
@@ -319,7 +263,7 @@ export function AppProvider({ children }) {
           return {
             ...prev,
             earnedBadges: [...(prev.earnedBadges || []), 'night_owl'],
-            newBadges: ['night_owl']
+            newBadges: ['night_owl'],
           };
         }
         return prev;
@@ -345,19 +289,17 @@ export function AppProvider({ children }) {
         [wk]: {
           ...currentWeek,
           modules: currentWeek.modules + 1,
-          streak: Math.max(currentWeek.streak, prev.dayStreak || 0)
-        }
+          streak: Math.max(currentWeek.streak, prev.dayStreak || 0),
+        },
       };
-      const nextState = {
+      return checkAndAwardBadges({
         ...prev,
         completedLessons: [...prev.completedLessons, id],
         weeklyScores: nextWeekly,
-      };
-      return checkAndAwardBadges(nextState);
+      });
     });
   };
 
-  // ── Pattern problem completion ─────────────────────────
   const togglePatternProblem = (patternId, problemIdx) => {
     setAppState(prev => {
       const pp = prev.patternProgress || {};
@@ -375,25 +317,21 @@ export function AppProvider({ children }) {
         [wk]: {
           ...currentWeek,
           problems: Math.max(0, currentWeek.problems + diff),
-          streak: Math.max(currentWeek.streak, prev.dayStreak || 0)
-        }
+          streak: Math.max(currentWeek.streak, prev.dayStreak || 0),
+        },
       };
 
-      const nextState = {
+      return checkAndAwardBadges({
         ...prev,
         patternProgress: {
           ...pp,
-          [patternId]: {
-            done: nextDone,
-          },
+          [patternId]: { done: nextDone },
         },
         weeklyScores: nextWeekly,
-      };
-      return checkAndAwardBadges(nextState);
+      });
     });
   };
 
-  // ── Pattern Notes ──────────────────────────────────────
   const savePatternNote = (key, text) => {
     setAppState(prev => ({
       ...prev,
@@ -401,7 +339,6 @@ export function AppProvider({ children }) {
     }));
   };
 
-  // ── Bookmarks ─────────────────────────────────────────
   const toggleBookmark = (problemId) => {
     setAppState(prev => {
       const bm = { ...(prev.bookmarkedProblems || {}) };
@@ -411,7 +348,6 @@ export function AppProvider({ children }) {
     });
   };
 
-  // ── Notes ─────────────────────────────────────────────
   const saveNote = (lessonId, text) => {
     setAppState(prev => ({
       ...prev,
@@ -419,26 +355,20 @@ export function AppProvider({ children }) {
     }));
   };
 
-  // ── Interview date ────────────────────────────────────
   const setInterviewDate = (dateStr) => {
     updateAppState({ interviewDate: dateStr });
   };
 
-  // ── Interview countdown helper (days left) ────────────
-  const interviewDaysLeft = appState.interviewDate
-    ? Math.max(0, Math.ceil(
-        (new Date(appState.interviewDate) - new Date()) / (1000 * 60 * 60 * 24)
-      ))
-    : null;
+  const interviewDaysLeft = daysUntilDateKey(appState.interviewDate);
 
-  // ── POTD Mark Solved ──────────────────────────────────
   const markPOTDSolved = (potdId) => {
     const today = todayStr();
+    const yesterday = yesterdayStr();
     setAppState(prev => {
-      const yesterday = yesterdayStr();
+      if (prev.potdSolved?.[today] === potdId) return prev;
       const lastPotd = prev.potdLastDate;
       const newStreak = lastPotd === yesterday ? (prev.potdStreak || 0) + 1
-        : lastPotd === today ? prev.potdStreak
+        : lastPotd === today ? (prev.potdStreak || 1)
         : 1;
 
       const wk = getWeekKey();
@@ -448,18 +378,17 @@ export function AppProvider({ children }) {
         [wk]: {
           ...currentWeek,
           problems: currentWeek.problems + 1,
-          streak: Math.max(currentWeek.streak, prev.dayStreak || 0)
-        }
+          streak: Math.max(currentWeek.streak, prev.dayStreak || 0),
+        },
       };
 
-      const nextState = {
+      return checkAndAwardBadges({
         ...prev,
         potdSolved: { ...(prev.potdSolved || {}), [today]: potdId },
         potdStreak: newStreak,
         potdLastDate: today,
         weeklyScores: nextWeekly,
-      };
-      return checkAndAwardBadges(nextState);
+      });
     });
   };
 
@@ -477,6 +406,7 @@ export function AppProvider({ children }) {
         potdLastDate: null,
         earnedBadges: [],
         newBadges: [],
+        weeklyScores: {},
       });
     }
   };

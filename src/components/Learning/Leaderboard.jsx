@@ -27,12 +27,7 @@ export default function Leaderboard() {
   const [tab, setTab] = useState('weekly'); // 'weekly' | 'alltime'
   const [nameInput, setNameInput] = useState(appState.leaderboardName || '');
   const [editingName, setEditingName] = useState(!appState.leaderboardName);
-  const [entries, setEntries] = useState([]);
-
-  useEffect(() => {
-    const all = seedLeaderboard();
-    setEntries(all);
-  }, []);
+  const [entries, setEntries] = useState(() => seedLeaderboard());
 
   const problemsSolved = Object.values(appState.patternProgress || {})
     .reduce((t, p) => t + (p.done?.length || 0), 0);
@@ -77,7 +72,7 @@ export default function Leaderboard() {
           🏆 Leaderboard
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
-          Compete with learners across India. Grind harder, rank higher.
+          Local practice preview leaderboard (uses sample entries stored in your browser — global rankings coming soon).
         </p>
       </div>
 
