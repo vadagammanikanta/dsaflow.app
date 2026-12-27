@@ -332,10 +332,11 @@ export default function Arena() {
     setShowExplain(true);
     setExplainResult('');
     try {
-      const res = await fetch('/api/ai-chat', {
+      const customKey = readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '');
+      const res = await apiFetch('/api/ai-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          customApiKey: customKey || undefined,
           messages: [{
             role: 'user',
             content: `Explain this ${appState.selectedLanguage} code for the problem "${activeProblem.title}" in simple terms. Break it down step by step, explain the algorithm, and state the time and space complexity:\n\n\`\`\`${appState.selectedLanguage}\n${code}\n\`\`\``
@@ -343,6 +344,7 @@ export default function Arena() {
         })
       });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not explain code.');
       setExplainResult(data.reply || 'Could not explain code.');
     } catch (err) {
       setExplainResult('Error: ' + err.message);

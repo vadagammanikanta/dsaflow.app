@@ -212,6 +212,54 @@ export async function callGroqWithFallback({ apiKey, messages, temperature = 0.4
   return { ok: false, statusCode: lastError.statusCode, error: `Groq API Error: ${lastError.message}` };
 }
 
+export async function verifyGroqApiKey(rawKey) {
+  const apiKey = typeof rawKey === 'string' ? rawKey.trim() : '';
+  if (!apiKey || !apiKey.startsWith('gsk_') || apiKey.length < 20) {
+    return {
+      statusCode: 400,
+      body: { valid: false, error: 'Groq API keys should start with "gsk_". Please check your key.' },
+    };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const modelCount = Array.isArray(data?.data) ? data.data.length : 0;
+      return {
+        statusCode: 200,
+        body: { valid: true, modelCount },
+      };
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        statusCode: 401,
+        body: { valid: false, error: 'Invalid or revoked Groq API key. Create a new one at console.groq.com.' },
+      };
+    }
+
+    return {
+      statusCode: 502,
+      body: { valid: false, error: `Groq verification failed (HTTP ${res.status}). Try again shortly.` },
+    };
+  } catch (err) {
+    clearTimeout(timeout);
+    return {
+      statusCode: 502,
+      body: { valid: false, error: `Could not reach Groq to verify key: ${err.message}` },
+    };
+  }
+}
+
 export async function runGroqChat(body = {}) {
   const built = buildAiRequestPayload(body);
   if (!built.valid) {

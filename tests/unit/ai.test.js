@@ -4,6 +4,7 @@ import {
   DEFAULT_GROQ_MODELS,
   callGroqWithFallback,
   runGroqChat,
+  verifyGroqApiKey,
 } from '../../api/_lib/ai.js';
 
 const originalFetch = globalThis.fetch;
@@ -147,5 +148,38 @@ describe('Groq model fallback', () => {
     assert.equal(result.statusCode, 429);
     assert.equal(result.error, 'Groq API Error: Rate limit reached');
     assert.equal(fetchCount, 1);
+  });
+});
+
+describe('verifyGroqApiKey (BYOK zero-token check)', () => {
+  it('rejects keys missing gsk_ prefix without calling Groq', async () => {
+    let called = false;
+    globalThis.fetch = async () => { called = true; return jsonResponse(200, {}); };
+
+    const result = await verifyGroqApiKey('sk_not_groq_key_1234567890');
+    assert.equal(result.statusCode, 400);
+    assert.equal(result.body.valid, false);
+    assert.equal(called, false);
+  });
+
+  it('returns valid=true with modelCount on 200 OK from /openai/v1/models', async () => {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, 'https://api.groq.com/openai/v1/models');
+      assert.equal(init.method, 'GET');
+      return jsonResponse(200, { data: [{ id: 'openai/gpt-oss-120b' }, { id: 'openai/gpt-oss-20b' }] });
+    };
+
+    const result = await verifyGroqApiKey('gsk_valid_test_key_1234567890');
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.body.valid, true);
+    assert.equal(result.body.modelCount, 2);
+  });
+
+  it('returns 401 on invalid or revoked Groq key', async () => {
+    globalThis.fetch = async () => jsonResponse(401, { error: { message: 'Invalid API Key' } });
+
+    const result = await verifyGroqApiKey('gsk_revoked_test_key_1234567890');
+    assert.equal(result.statusCode, 401);
+    assert.equal(result.body.valid, false);
   });
 });

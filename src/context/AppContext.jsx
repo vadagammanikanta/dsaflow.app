@@ -279,12 +279,57 @@ export function AppProvider({ children }) {
     return () => { cancelled = true; };
   }, [currentUid]);
 
-  // Persist ONLY after cloud hydration for the exact active UID completes.
+  // Persist locally immediately, and debounce Firestore cloud sync (2s) to protect daily write quotas.
+  const pendingCloudSyncRef = useRef(null);
+  const latestStateRef = useRef(appState);
+
+  useEffect(() => {
+    latestStateRef.current = appState;
+  }, [appState]);
+
   useEffect(() => {
     if (!currentUid || hydratedUid !== currentUid) return;
     writeScopedJson(STORAGE_KEYS.APP_STATE, currentUid, appState);
-    syncProgressToCloud(currentUid, appState);
+
+    if (pendingCloudSyncRef.current) {
+      clearTimeout(pendingCloudSyncRef.current);
+    }
+    const syncUid = currentUid;
+    pendingCloudSyncRef.current = setTimeout(() => {
+      pendingCloudSyncRef.current = null;
+      if (activeUidRef.current === syncUid) {
+        syncProgressToCloud(syncUid, latestStateRef.current);
+      }
+    }, 2000);
+
+    return () => {
+      if (pendingCloudSyncRef.current) {
+        clearTimeout(pendingCloudSyncRef.current);
+        pendingCloudSyncRef.current = null;
+      }
+    };
   }, [appState, currentUid, hydratedUid]);
+
+  // Flush pending cloud sync when tab hides or page closes (same UID only).
+  useEffect(() => {
+    if (!currentUid || hydratedUid !== currentUid) return;
+    const flushIfPending = () => {
+      if (pendingCloudSyncRef.current && activeUidRef.current === currentUid) {
+        clearTimeout(pendingCloudSyncRef.current);
+        pendingCloudSyncRef.current = null;
+        syncProgressToCloud(currentUid, latestStateRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushIfPending();
+    };
+    window.addEventListener('pagehide', flushIfPending);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushIfPending);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [currentUid, hydratedUid]);
 
   const checkAndAwardBadges = (state) => {
     const newlyEarned = computeBadges(state);

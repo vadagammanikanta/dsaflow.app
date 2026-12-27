@@ -52,6 +52,7 @@ export const STORAGE_KEYS = Object.freeze({
   APP_STATE: 'dsaflow_app_state',
   AI_HISTORY: 'dsaflow_ai_history',
   AI_CUSTOM_KEY: 'dsaflow_custom_api_key',
+  AI_DAILY_USAGE: 'dsaflow_ai_daily_usage',
   AI_AUTOSPEAK: 'dsaflow_ai_autospeak',
   VFS: 'dsaflow_vfs',
   IDE_ACTIVE_FILE: 'dsaflow_ide_active_file',

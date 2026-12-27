@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { SafeMarkdown } from '../../services/markdown.jsx';
 import { apiFetch } from '../../services/apiClient.js';
 import { readScopedJson, writeScopedJson, readScopedString, writeScopedString, removeScopedKey, STORAGE_KEYS } from '../../services/storage.js';
+import { todayStr } from '../../../shared/dates.js';
 
 /* ── Suggested Prompt Categories ── */
 const PROMPT_CATEGORIES = [
@@ -210,33 +211,83 @@ export default function DsaFlowAI() {
   const [isKeyActive, setIsKeyActive] = useState(() =>
     Boolean(readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, ''))
   );
+  const [keyStatus, setKeyStatus] = useState({ state: 'idle', message: '' });
+  const [dailyUsage, setDailyUsage] = useState(() => {
+    const today = todayStr();
+    const saved = readScopedJson(STORAGE_KEYS.AI_DAILY_USAGE, uid, null);
+    if (saved && saved.dateKey === today && Number.isFinite(Number(saved.count))) {
+      return { dateKey: today, count: Number(saved.count) };
+    }
+    return { dateKey: today, count: 0 };
+  });
 
-  // Switch isolated history & custom key whenever authenticated UID changes
+  // Switch isolated history, daily usage & custom key whenever authenticated UID changes
   useEffect(() => {
     setMessages(readScopedJson(STORAGE_KEYS.AI_HISTORY, uid, DEFAULT_AI_WELCOME));
     const scopedKey = readScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, '');
     setCustomApiKey(scopedKey);
     setTempKey(scopedKey);
     setIsKeyActive(Boolean(scopedKey));
+    setKeyStatus({ state: 'idle', message: '' });
+    const today = todayStr();
+    const saved = readScopedJson(STORAGE_KEYS.AI_DAILY_USAGE, uid, null);
+    setDailyUsage(
+      saved && saved.dateKey === today && Number.isFinite(Number(saved.count))
+        ? { dateKey: today, count: Number(saved.count) }
+        : { dateKey: today, count: 0 }
+    );
   }, [uid]);
 
   useEffect(() => {
     writeScopedJson(STORAGE_KEYS.AI_HISTORY, uid, messages);
   }, [messages, uid]);
 
-  const handleActivateKey = () => {
+  const recordDailyUsage = () => {
+    const today = todayStr();
+    setDailyUsage((prev) => {
+      const nextCount = prev.dateKey === today ? prev.count + 1 : 1;
+      const next = { dateKey: today, count: nextCount };
+      writeScopedJson(STORAGE_KEYS.AI_DAILY_USAGE, uid, next);
+      return next;
+    });
+  };
+
+  const handleActivateKey = async () => {
     const key = tempKey.trim();
     if (!key) return;
-    setCustomApiKey(key);
-    setIsKeyActive(true);
-    writeScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, key);
-    alert('Groq Unlimited AI Activated! 🎉');
+    if (!key.startsWith('gsk_') || key.length < 20) {
+      setKeyStatus({ state: 'error', message: 'Groq keys start with "gsk_". Copy the full key from console.groq.com.' });
+      return;
+    }
+
+    setKeyStatus({ state: 'verifying', message: 'Verifying key with Groq…' });
+    try {
+      const res = await apiFetch('/api/ai-chat', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'verify_key', customApiKey: key }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.valid) {
+        setKeyStatus({ state: 'error', message: data.error || 'Could not verify this key.' });
+        return;
+      }
+      setCustomApiKey(key);
+      setIsKeyActive(true);
+      writeScopedString(STORAGE_KEYS.AI_CUSTOM_KEY, uid, key);
+      setKeyStatus({
+        state: 'success',
+        message: `Verified (${data.modelCount || 'multiple'} models available).`,
+      });
+    } catch (err) {
+      setKeyStatus({ state: 'error', message: `Verification failed: ${err.message}` });
+    }
   };
 
   const handleDeactivateKey = () => {
     setCustomApiKey('');
     setTempKey('');
     setIsKeyActive(false);
+    setKeyStatus({ state: 'idle', message: '' });
     removeScopedKey(STORAGE_KEYS.AI_CUSTOM_KEY, uid);
   };
 
@@ -423,6 +474,7 @@ export default function DsaFlowAI() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to get response from AI.');
       replyText = data.reply;
+      if (!isKeyActive) recordDailyUsage();
       
       const nextIndex = newMessages.length;
       setMessages(prev => [...prev, { role: 'assistant', content: replyText }]);
@@ -460,7 +512,8 @@ export default function DsaFlowAI() {
     }]);
   };
 
-  const userMsgCount = messages.filter(m => m.role === 'user').length;
+  const today = todayStr();
+  const userMsgCount = dailyUsage.dateKey === today ? dailyUsage.count : 0;
   const isLimitReached = userMsgCount >= 10 && !isKeyActive;
 
   return (
@@ -524,7 +577,7 @@ export default function DsaFlowAI() {
           {isKeyActive ? (
             <div style={{ textAlign: 'center', marginTop: '10px' }}>
               <div className="byok-desc" style={{ color: 'var(--accent-green)', fontWeight: '500', marginBottom: '12px' }}>
-                🎉 Custom Groq key is active. Enjoy unlimited requests!
+                {keyStatus.state === 'success' ? `✅ ${keyStatus.message}` : '🎉 Custom Groq key is active. Enjoy unlimited requests!'}
               </div>
               <div style={{ fontSize: '0.82rem', fontFamily: 'monospace', background: 'rgba(255,255,255,0.05)', padding: '6px 12px', borderRadius: '6px', color: 'var(--text-muted)', marginBottom: '14px', wordBreak: 'break-all' }}>
                 {customApiKey.slice(0, 8)}••••••••••••••••
@@ -554,11 +607,18 @@ export default function DsaFlowAI() {
               {tempKey.trim().length > 0 && (
                 <button
                   className="btn btn-primary"
-                  style={{ width: '100%', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 12px', fontSize: '0.85rem' }}
+                  style={{ width: '100%', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 12px', fontSize: '0.85rem' }}
                   onClick={handleActivateKey}
+                  disabled={keyStatus.state === 'verifying'}
                 >
-                  🚀 Activate Key
+                  {keyStatus.state === 'verifying' ? 'Verifying…' : '🚀 Verify & Activate Key'}
                 </button>
+              )}
+
+              {keyStatus.state === 'error' && (
+                <div style={{ fontSize: '0.76rem', color: 'var(--accent-rose)', background: 'rgba(224,92,92,0.1)', border: '1px solid rgba(224,92,92,0.3)', borderRadius: '8px', padding: '7px 10px', marginBottom: '10px', lineHeight: 1.4 }}>
+                  {keyStatus.message}
+                </div>
               )}
 
               <div className="byok-footer">
