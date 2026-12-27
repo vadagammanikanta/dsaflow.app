@@ -220,7 +220,7 @@ export default function AuthGate() {
       </nav>
 
       {/* Main Split Hero + Auth Card */}
-      <header className="landing-hero" id="top">
+      <section className="landing-hero" id="top">
         <div className="landing-hero-copy">
           <div className="landing-pill-row">
             <span className="landing-pill-live">
@@ -467,7 +467,7 @@ export default function AuthGate() {
             </div>
           </div>
         </aside>
-      </header>
+      </section>
 
       {/* Complete Feature Matrix (indexable by search engines) */}
       <main className="landing-main">

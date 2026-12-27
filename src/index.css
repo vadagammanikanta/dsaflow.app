@@ -122,7 +122,7 @@ input,button,select,textarea{font-family:var(--font-main)}
 .background-glow{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 55% 45% at 15% 10%,rgba(154,116,232,0.07) 0%,transparent 60%),radial-gradient(ellipse 45% 40% at 85% 85%,rgba(224,154,60,0.06) 0%,transparent 60%)}
 [data-theme="light"] .background-glow{background:radial-gradient(ellipse 55% 45% at 15% 10%,rgba(192,120,40,0.04) 0%,transparent 60%),radial-gradient(ellipse 45% 40% at 85% 85%,rgba(46,138,150,0.03) 0%,transparent 60%)}
 /* ══ HEADER */
-header{position:fixed;top:0;left:0;right:0;z-index:200;height:var(--header-height);display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--bg-header);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-bottom:1px solid var(--border-glass);gap:12px}
+.app-container > header{position:fixed;top:0;left:0;right:0;z-index:200;height:var(--header-height);display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--bg-header);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-bottom:1px solid var(--border-glass);gap:12px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:750;font-size:1.12rem;letter-spacing:-0.03em;color:var(--text-primary);white-space:nowrap;flex-shrink:0;cursor:pointer;text-decoration:none}
 .logo svg{color:var(--accent-brand);flex-shrink:0}
 .mobile-hamburger-btn{display:inline-flex;background:none;border:1px solid transparent;color:var(--text-secondary);padding:6px;border-radius:var(--radius-sm);transition:var(--transition);align-items:center;justify-content:center;flex-shrink:0}
@@ -959,7 +959,7 @@ pre{background:var(--code-bg);border:1px solid var(--border-glass);padding:16px;
   .progress-pill{display:none}
 }
 @media (max-width:480px){
-  header{padding:0 14px}
+  .app-container > header{padding:0 14px}
   .main-content{padding:12px 12px 56px}
   .main-content.main-content--flush{padding:0 0 40px 0}
   .auth-card{padding:24px 18px}
