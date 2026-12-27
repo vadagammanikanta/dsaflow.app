@@ -1,7 +1,7 @@
-import { isValidEmail, normalizeEmail } from '../shared/validation.js';
-import { sendTransactionalMemberEmail } from './_lib/email.js';
-import { getAdminDb, hasServiceAccount } from './_lib/firebase.js';
-import { ensureObjectBody, getClientIp, handlePreflight, verifyAdminRequest } from './_lib/http.js';
+import { isValidEmail, normalizeEmail } from '../../../shared/validation.js';
+import { sendTransactionalMemberEmail } from '../email.js';
+import { getAdminDb, hasServiceAccount } from '../firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight, verifyAdminRequest } from '../http.js';
 
 export default async function handler(req, res) {
   if (handlePreflight(req, res, ['POST'])) return;

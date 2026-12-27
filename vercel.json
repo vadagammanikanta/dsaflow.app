@@ -1,12 +1,14 @@
 {
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/api/admin-stats", "destination": "/api/admin?route=admin-stats" },
+    { "source": "/api/admin-action", "destination": "/api/admin?route=admin-action" },
+    { "source": "/api/send-bulk-emails", "destination": "/api/admin?route=send-bulk-emails" },
+    { "source": "/api/send-otp", "destination": "/api/auth-otp?route=send-otp" },
+    { "source": "/api/verify-otp-signup", "destination": "/api/auth-otp?route=verify-otp-signup" },
+    { "source": "/api/reset-password-otp", "destination": "/api/auth-otp?route=reset-password-otp" },
+    { "source": "/api/create-order", "destination": "/api/payments?route=create-order" },
+    { "source": "/api/verify-payment", "destination": "/api/payments?route=verify-payment" },
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

@@ -1,10 +1,10 @@
 import { Resend } from 'resend';
-import { FROM_EMAIL } from '../shared/constants.js';
-import { isValidEmail, isValidOtpPurpose, normalizeEmail } from '../shared/validation.js';
-import { getAdminDb } from './_lib/firebase.js';
-import { ensureObjectBody, getClientIp, handlePreflight, isProduction } from './_lib/http.js';
-import { buildOtpRecord, generateOtp, otpDocId } from './_lib/otp.js';
-import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
+import { FROM_EMAIL } from '../../../shared/constants.js';
+import { isValidEmail, isValidOtpPurpose, normalizeEmail } from '../../../shared/validation.js';
+import { getAdminDb } from '../firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight, isProduction } from '../http.js';
+import { buildOtpRecord, generateOtp, otpDocId } from '../otp.js';
+import { applyRateLimitHeaders, checkRateLimit } from '../rateLimit.js';
 
 export default async function handler(req, res) {
   if (handlePreflight(req, res, ['POST'])) return;

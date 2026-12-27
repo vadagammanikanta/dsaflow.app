@@ -1,9 +1,9 @@
-import { PLAN_AMOUNT_PAISE, PLAN_CURRENCY, PLAN_ID } from '../shared/constants.js';
-import { requireAuth } from './_lib/auth.js';
-import { getAdminDb } from './_lib/firebase.js';
-import { handlePreflight } from './_lib/http.js';
-import { createRazorpayOrder } from './_lib/payment.js';
-import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
+import { PLAN_AMOUNT_PAISE, PLAN_CURRENCY, PLAN_ID } from '../../../shared/constants.js';
+import { requireAuth } from '../auth.js';
+import { getAdminDb } from '../firebase.js';
+import { handlePreflight } from '../http.js';
+import { createRazorpayOrder } from '../payment.js';
+import { applyRateLimitHeaders, checkRateLimit } from '../rateLimit.js';
 
 export default async function handler(req, res) {
   if (handlePreflight(req, res, ['POST'])) return;

@@ -1,9 +1,9 @@
 import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
-import { ADMIN_EMAIL, FROM_EMAIL } from '../shared/constants.js';
-import { buildBroadcastHtml } from './_lib/email.js';
-import { getAdminDb, hasServiceAccount } from './_lib/firebase.js';
-import { ensureObjectBody, handlePreflight, verifyAdminRequest } from './_lib/http.js';
+import { ADMIN_EMAIL, FROM_EMAIL } from '../../../shared/constants.js';
+import { buildBroadcastHtml } from '../email.js';
+import { getAdminDb, hasServiceAccount } from '../firebase.js';
+import { ensureObjectBody, handlePreflight, verifyAdminRequest } from '../http.js';
 
 const DOMAIN_ERROR_HINT = 'RESEND_DOMAIN_NOT_VERIFIED';
 const BATCH_SIZE = 5;

@@ -1,8 +1,8 @@
-import { isValidEmail, isValidOtp, normalizeEmail } from '../shared/validation.js';
-import { getAdminAuth, getAdminDb } from './_lib/firebase.js';
-import { ensureObjectBody, getClientIp, handlePreflight } from './_lib/http.js';
-import { consumeOtpAtomically } from './_lib/otp.js';
-import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
+import { isValidEmail, isValidOtp, normalizeEmail } from '../../../shared/validation.js';
+import { getAdminAuth, getAdminDb } from '../firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight } from '../http.js';
+import { consumeOtpAtomically } from '../otp.js';
+import { applyRateLimitHeaders, checkRateLimit } from '../rateLimit.js';
 
 export default async function handler(req, res) {
   if (handlePreflight(req, res, ['POST'])) return;

@@ -1,9 +1,9 @@
-import { PLAN_AMOUNT_PAISE, PLAN_CURRENCY, PLAN_ID } from '../shared/constants.js';
-import { requireAuth } from './_lib/auth.js';
-import { sendTransactionalMemberEmail } from './_lib/email.js';
-import { getAdminDb } from './_lib/firebase.js';
-import { ensureObjectBody, handlePreflight } from './_lib/http.js';
-import { fetchRazorpayPayment, getRazorpayConfig, verifyRazorpayPaymentSignature } from './_lib/payment.js';
+import { PLAN_AMOUNT_PAISE, PLAN_CURRENCY, PLAN_ID } from '../../../shared/constants.js';
+import { requireAuth } from '../auth.js';
+import { sendTransactionalMemberEmail } from '../email.js';
+import { getAdminDb } from '../firebase.js';
+import { ensureObjectBody, handlePreflight } from '../http.js';
+import { fetchRazorpayPayment, getRazorpayConfig, verifyRazorpayPaymentSignature } from '../payment.js';
 
 export default async function handler(req, res) {
   if (handlePreflight(req, res, ['POST'])) return;

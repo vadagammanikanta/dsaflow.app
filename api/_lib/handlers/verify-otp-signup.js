@@ -1,10 +1,10 @@
-import { TRIAL_DURATION_MS } from '../shared/constants.js';
-import { isValidEmail, isValidOtp, isValidPhone, normalizeEmail, normalizePhone } from '../shared/validation.js';
-import { sendTransactionalMemberEmail } from './_lib/email.js';
-import { getAdminAuth, getAdminDb } from './_lib/firebase.js';
-import { ensureObjectBody, getClientIp, handlePreflight } from './_lib/http.js';
-import { consumeOtpAtomically } from './_lib/otp.js';
-import { applyRateLimitHeaders, checkRateLimit } from './_lib/rateLimit.js';
+import { TRIAL_DURATION_MS } from '../../../shared/constants.js';
+import { isValidEmail, isValidOtp, isValidPhone, normalizeEmail, normalizePhone } from '../../../shared/validation.js';
+import { sendTransactionalMemberEmail } from '../email.js';
+import { getAdminAuth, getAdminDb } from '../firebase.js';
+import { ensureObjectBody, getClientIp, handlePreflight } from '../http.js';
+import { consumeOtpAtomically } from '../otp.js';
+import { applyRateLimitHeaders, checkRateLimit } from '../rateLimit.js';
 
 export default async function handler(req, res) {
   if (handlePreflight(req, res, ['POST'])) return;

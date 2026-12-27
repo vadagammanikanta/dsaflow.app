@@ -28,6 +28,17 @@ function readRequestBody(req) {
   });
 }
 
+const CONSOLIDATION_MAP = {
+  'admin-stats': { file: 'admin.js', route: 'admin-stats' },
+  'admin-action': { file: 'admin.js', route: 'admin-action' },
+  'send-bulk-emails': { file: 'admin.js', route: 'send-bulk-emails' },
+  'send-otp': { file: 'auth-otp.js', route: 'send-otp' },
+  'verify-otp-signup': { file: 'auth-otp.js', route: 'verify-otp-signup' },
+  'reset-password-otp': { file: 'auth-otp.js', route: 'reset-password-otp' },
+  'create-order': { file: 'payments.js', route: 'create-order' },
+  'verify-payment': { file: 'payments.js', route: 'verify-payment' },
+};
+
 // Single-source-of-truth local API middleware: dispatches EVERY /api/* request
 // directly to the exact same serverless handler file used in production on Vercel.
 function localApiPlugin() {
@@ -48,7 +59,8 @@ function localApiPlugin() {
           return res.end(JSON.stringify({ error: 'API endpoint not found.' }));
         }
 
-        const absolutePath = path.resolve(API_DIR, `${apiName}.js`);
+        const mapped = CONSOLIDATION_MAP[apiName];
+        const absolutePath = path.resolve(API_DIR, mapped ? mapped.file : `${apiName}.js`);
         if (!absolutePath.startsWith(API_DIR + path.sep) || !fs.existsSync(absolutePath)) {
           res.writeHead(404, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ error: `API endpoint /api/${apiName} not found.` }));
@@ -66,10 +78,13 @@ function localApiPlugin() {
             }
           }
 
+          const query = Object.fromEntries(urlObj.searchParams);
+          if (mapped && !query.route) query.route = mapped.route;
+
           const decoratedReq = Object.assign(req, {
             rawBody,
             body: parsedBody,
-            query: Object.fromEntries(urlObj.searchParams),
+            query,
           });
 
           const decoratedRes = Object.assign(res, {

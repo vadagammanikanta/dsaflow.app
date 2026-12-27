@@ -1,10 +1,10 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import sendOtpHandler from '../../api/send-otp.js';
-import adminStatsHandler from '../../api/admin-stats.js';
+import sendOtpHandler from '../../api/_lib/handlers/send-otp.js';
+import adminStatsHandler from '../../api/_lib/handlers/admin-stats.js';
 import aiChatHandler from '../../api/ai-chat.js';
 import importProblemHandler from '../../api/import-problem.js';
-import createOrderHandler from '../../api/create-order.js';
+import createOrderHandler from '../../api/_lib/handlers/create-order.js';
 import { resetMemoryRateLimits } from '../../api/_lib/rateLimit.js';
 
 function createMockRes() {

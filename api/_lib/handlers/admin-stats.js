@@ -1,8 +1,8 @@
 // Admin Stats — POST-only authenticated endpoint (never passes secret in URL query strings).
 // Calculates revenue strictly from verified payment_ledger entries minus refunds.
 
-import { getAdminDb, hasServiceAccount } from './_lib/firebase.js';
-import { ensureObjectBody, handlePreflight, verifyAdminRequest } from './_lib/http.js';
+import { getAdminDb, hasServiceAccount } from '../firebase.js';
+import { ensureObjectBody, handlePreflight, verifyAdminRequest } from '../http.js';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
