@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { curriculum } from '../../../modules/learning/content_a2z';
 import { openRazorpayCheckout } from '../../../modules/payment/payment';
+import BrandLogo from './BrandLogo';
 
 // Desktop nav link component
 function HeaderNavLink({ to, label, end }) {
@@ -159,10 +160,7 @@ export default function Header() {
           </svg>
         </button>
         <div className="logo" onClick={() => navigate('/')}>
-          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-          </svg>
-          <span>dsaflow.app</span>
+          <BrandLogo size={26} />
         </div>
       </div>
 

@@ -34,8 +34,7 @@ const PATTERN_COMPANIES = {
 };
 
 // ═══════════════════════════════════════════════════════════
-//  DATA — All 20 Grokking Patterns with full problem lists
-//  Source: github.com/dipjul/Grokking-the-Coding-Interview
+//  DATA — 26 Core Interview Coding Patterns with curated problem lists
 // ═══════════════════════════════════════════════════════════
 const PATTERNS = [
   {
@@ -621,7 +620,7 @@ export default function Patterns() {
         <div className="patterns-hero-glow" />
         <div className="patterns-hero-content">
           <div className="patterns-hero-badge">
-            <span>📖</span> Grokking the Coding Interview
+            <span>🧩</span> Core Interview Patterns
           </div>
           <h1 className="patterns-hero-title">
             26 Coding <span className="patterns-gradient-text">Patterns</span>

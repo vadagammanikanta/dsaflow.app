@@ -127,13 +127,13 @@ export default defineConfig({
     localApiPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'og-image.png'],
       manifest: {
-        name: 'dsaflow',
-        short_name: 'dsaflow',
-        description: 'Master DSA visually.',
-        theme_color: '#1E1E2E',
-        background_color: '#1E1E2E',
+        name: 'dsaflow.app — Visual DSA Learning',
+        short_name: 'dsaflow.app',
+        description: '42 interactive DSA modules, 26 coding patterns, 3D memory visualizer, Arena judging, Groq AI Tutor, spaced revision, and timed mock rounds.',
+        theme_color: '#171410',
+        background_color: '#171410',
         icons: [
           {
             src: 'pwa-192x192.png',

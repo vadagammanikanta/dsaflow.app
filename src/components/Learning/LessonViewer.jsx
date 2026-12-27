@@ -1035,7 +1035,7 @@ export default function LessonViewer({ lesson }) {
             </a>
 
             <a
-              href={lesson.youtube || `https://www.youtube.com/results?search_query=Striver+${encodeURIComponent(lesson.title)}`}
+              href={lesson.youtube || `https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.title + ' DSA tutorial')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-secondary"
@@ -1068,7 +1068,7 @@ export default function LessonViewer({ lesson }) {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}>
                 <path d="M23.498 6.163a3.003 3.003 0 0 0-2.11-2.11C19.518 3.545 12 3.545 12 3.545s-7.518 0-9.388.508a3.003 3.003 0 0 0-2.11 2.11C0 8.033 0 12 0 12s0 3.967.502 5.837a3.003 3.003 0 0 0 2.11 2.11c1.87.508 9.388.508 9.388.508s7.518 0 9.388-.508a3.003 3.003 0 0 0 2.11-2.11C24 15.967 24 12 24 12s0-3.967-.502-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
               </svg>
-              {lesson.youtube ? "Watch Striver's Video 🚀" : "Striver YouTube"}
+              {lesson.youtube ? "Watch Video Tutorial ↗" : "Find Video Tutorial ↗"}
             </a>
 
             <a

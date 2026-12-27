@@ -98,7 +98,7 @@ export default function Dashboard() {
         Notification.requestPermission().then(perm => {
           if (perm === 'granted') {
             updateAppState({ notifEnabled: true });
-            new Notification('dsaflow.app 🔥', { body: `You have a ${appState.dayStreak}-day streak! Keep it going!`, icon: '/favicon.ico' });
+            new Notification('dsaflow.app 🔥', { body: `You have a ${appState.dayStreak}-day streak! Keep it going!`, icon: '/favicon.svg' });
           }
           localStorage.setItem('dsaflow_notif_asked', '1');
           setNotifAsked(true);
@@ -116,7 +116,7 @@ export default function Dashboard() {
         setTimeout(() => {
           new Notification('dsaflow.app 🔥', {
             body: `Don't lose your ${appState.dayStreak || 1}-day streak! Solve today's Problem of the Day now! ⚡`,
-            icon: '/favicon.ico'
+            icon: '/favicon.svg'
           });
         }, 4000);
       }

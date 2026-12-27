@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { curriculum } from '../../../modules/learning/content_a2z';
+import BrandLogo from './BrandLogo';
 
 export default function Navbar() {
   const { appState, updateAppState, resetProgress, mobileMenuOpen, setMobileMenuOpen } = useApp();
@@ -32,10 +33,7 @@ export default function Navbar() {
             style={{ fontSize: '1rem' }}
             onClick={() => { navigate('/'); closeDrawer(); }}
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
-            <span>dsaflow.app</span>
+            <BrandLogo size={24} />
           </div>
           <button
             className="drawer-close-btn"

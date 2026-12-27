@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../Layout/BrandLogo';
 
 const PREVIEW_ARR = [3, 8, 5, 11, 7, 13, 6, 4];
 
@@ -203,8 +204,7 @@ export default function AuthGate() {
       {/* Top Navigation */}
       <nav className="landing-nav" aria-label="Landing navigation">
         <a href="#top" className="landing-brand">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
-          <span>dsaflow.app</span>
+          <BrandLogo size={28} />
         </a>
         <div className="landing-nav-links">
           <a href="#features">Features</a>
