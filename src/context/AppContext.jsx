@@ -132,6 +132,7 @@ function createEmptyAppState() {
     earnedBadges: [],
     newBadges: [],
     leaderboardName: '',
+    avatarAccent: 'amber',
     notifEnabled: false,
     weeklyScores: {},
   };
@@ -254,6 +255,7 @@ export function AppProvider({ children }) {
           potdLastDate: cloudData.potdLastDate || localUserState.potdLastDate,
           interviewDate: cloudData.interviewDate || localUserState.interviewDate,
           leaderboardName: cloudData.leaderboardName || localUserState.leaderboardName || '',
+          avatarAccent: cloudData.avatarAccent || localUserState.avatarAccent || 'amber',
           notifEnabled: Boolean(cloudData.notifEnabled || localUserState.notifEnabled),
           placementResult: cloudData.placementResult || localUserState.placementResult || null,
           placementDismissed: Boolean(cloudData.placementDismissed || localUserState.placementDismissed),

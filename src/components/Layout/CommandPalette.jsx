@@ -6,6 +6,7 @@ import { problems } from '../../../modules/arena/problems';
 
 const ROUTE_ITEMS = [
   { id: 'r-dash', type: 'Page', title: 'Dashboard', subtitle: 'Continue button, Daily Mission & overview', to: '/', keywords: 'home start overview mission continue' },
+  { id: 'r-profile', type: 'Page', title: 'My Profile', subtitle: 'Stats, language setup, badges, personal bests & preferences', to: '/profile', keywords: 'profile account settings avatar language badges export backup' },
   { id: 'r-placement', type: 'New', title: '10-Min Placement Test', subtitle: 'Optional diagnostic to pick your starting module', to: '/placement', keywords: 'diagnostic level test start onboarding' },
   { id: 'r-revisions', type: 'New', title: 'Revisions & Mistake Journal', subtitle: 'Spaced repetition queue & English/Hinglish mistake log', to: '/revisions', keywords: 'revision spaced mistake journal notes' },
   { id: 'r-step', type: 'New', title: 'Predict Step-Through', subtitle: 'Interactive arrays, pointers & recursion call stack traces', to: '/step-through', keywords: 'predict step trace recursion array pointer' },

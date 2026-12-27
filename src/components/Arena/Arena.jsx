@@ -9,6 +9,7 @@ import { apiFetch } from '../../services/apiClient.js';
 import { readScopedJson, writeScopedJson, readScopedString, STORAGE_KEYS } from '../../services/storage.js';
 import { computeGhostComparison } from '../../../shared/readiness.js';
 import BreakMyCodePanel from './BreakMyCodePanel';
+import LangLogo, { LANGUAGE_META, SUPPORTED_LANGUAGES } from '../Layout/LangLogo';
 
 export default function Arena() {
   const { appState, updateAppState, saveApproachNote, upsertRevisionItem, recordSolveTime } = useApp();
@@ -517,19 +518,27 @@ export default function Arena() {
         {/* Top Right Pane: Code Editor */}
         <div className="arena-top-right-pane">
           <div className="editor-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <label style={{ fontWeight: 600, fontSize: '0.88rem' }}>Language:</label>
-              <select 
-                className="algorithm-selector"
-                value={appState.selectedLanguage}
-                onChange={(e) => updateAppState({ selectedLanguage: e.target.value })}
-                style={{ padding: '4px 8px', fontSize: '0.85rem' }}
-              >
-                <option value="javascript">⚡ JavaScript</option>
-                <option value="python">🐍 Python</option>
-                <option value="cpp">⚙️ C++</option>
-                <option value="java">☕ Java</option>
-              </select>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div className="arena-lang-tabs" role="tablist" aria-label="Coding language">
+                {SUPPORTED_LANGUAGES.map((lang) => {
+                  const meta = LANGUAGE_META[lang];
+                  const active = appState.selectedLanguage === lang;
+                  return (
+                    <button
+                      key={lang}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`arena-lang-tab ${active ? 'active' : ''}`}
+                      onClick={() => updateAppState({ selectedLanguage: lang })}
+                      title={`Switch to ${meta.name}`}
+                    >
+                      <LangLogo lang={lang} size={15} />
+                      <span>{meta.short}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button className="btn btn-secondary btn-sm" onClick={handleExplainCode} style={{ padding: '4px 10px', fontSize: '0.8rem', background: 'var(--accent-purple-glow)', borderColor: 'rgba(124,77,255,0.3)', color: 'var(--accent-purple)' }} disabled={!code.trim() || explainLoading}>

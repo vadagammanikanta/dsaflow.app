@@ -8,6 +8,7 @@ import { resourceLibrary } from './resource_library';
 import VideoEmbed from './VideoEmbed';
 import PlacementIntelligence from './PlacementIntelligence';
 import ComplexityPlotter from '../Visualizer/ComplexityPlotter';
+import LangLogo from '../Layout/LangLogo';
 
 
 
@@ -657,10 +658,14 @@ export default function LessonViewer({ lesson }) {
                   fontSize: '0.85rem',
                   borderRadius: '6px',
                   textTransform: 'capitalize',
-                  fontWeight: activeInlineLang === lang ? 'bold' : 'normal'
+                  fontWeight: activeInlineLang === lang ? 'bold' : 'normal',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px'
                 }}
               >
-                {lang === 'cpp' ? 'C++' : lang === 'javascript' ? 'JavaScript' : lang.charAt(0).toUpperCase() + lang.slice(1)}
+                <LangLogo lang={lang} size={15} />
+                <span>{lang === 'cpp' ? 'C++' : lang === 'javascript' ? 'JavaScript' : lang.charAt(0).toUpperCase() + lang.slice(1)}</span>
               </button>
             ))}
           </div>
@@ -683,8 +688,9 @@ export default function LessonViewer({ lesson }) {
                   borderBottom: '1px solid var(--border-glass)'
                 }}
               >
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontFamily: 'var(--font-code)', textTransform: 'uppercase' }}>
-                  {activeInlineLang === 'cpp' ? 'C++' : activeInlineLang === 'javascript' ? 'JavaScript' : activeInlineLang}
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontFamily: 'var(--font-code)', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  <LangLogo lang={activeInlineLang} size={15} />
+                  <span>{activeInlineLang === 'cpp' ? 'C++' : activeInlineLang === 'javascript' ? 'JavaScript' : activeInlineLang}</span>
                 </span>
                 <button
                   onClick={() => {
