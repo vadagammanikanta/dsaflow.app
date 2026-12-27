@@ -1,11 +1,53 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 
-const SAMPLE_ACTIVITY_FEED = [
-  { name: 'Rahul K.', city: 'Hyderabad', action: 'completed Arrays & Hashing', ago: 'sample' },
-  { name: 'Priya S.', city: 'Bangalore', action: 'solved 3 sliding window problems', ago: 'sample' },
-  { name: 'Arjun M.', city: 'Chennai', action: 'completed Binary Trees module', ago: 'sample' },
-  { name: 'Sneha R.', city: 'Pune', action: 'hit a 7-day streak', ago: 'sample' },
+const PREVIEW_ARR = [3, 8, 5, 11, 7, 13, 6, 4];
+
+const FEATURE_GROUPS = [
+  {
+    eyebrow: '01 · NEVER GET LOST',
+    title: 'Clear direction from day one',
+    items: [
+      { title: '7-Phase Living Skill Map', desc: '42 structured modules across JS, C++, Java & Python. Nodes light up with mastery and gently fade when spaced revision is due.' },
+      { title: 'Daily Mission + Focus Mode', desc: 'Every day gives you 1 concept, 3 hinted problems, and 1 revision. Toggle Focus Mode to hide everything except your top 3 tasks.' },
+      { title: 'Optional 10-Min Placement Test', desc: 'Skip what you already know with an 8-question diagnostic that picks your exact starting module without locking any content.' },
+      { title: 'Command Palette (Ctrl + K)', desc: 'Jump instantaneously to any of the 42 modules, Arena problems, AI Tutor, speedrun games, or theme toggle from anywhere.' },
+    ],
+  },
+  {
+    eyebrow: '02 · PRACTICE & UNBLOCK',
+    title: 'Solve real problems without getting stuck for hours',
+    items: [
+      { title: '31 Offline 4-Step Stuck? Hints', desc: 'Pick your blocker (Question, Approach, Code, or Bug) and unlock hints step-by-step: Nudge → Pattern → Pseudocode → Solution.' },
+      { title: '26 Coding Patterns + Blind Guess', desc: '209 curated interview problems grouped by pattern. Turn on Guess the Pattern to hide topic labels and train instant recognition.' },
+      { title: 'Coding Arena (Hidden Server Judging)', desc: 'Write C++, Java, Python, or JavaScript and judge against both public and hidden test cases via an isolated external sandbox.' },
+      { title: 'Online Multi-Language IDE', desc: 'Scratchpad compiler with custom stdin, syntax highlighting, and built-in complexity analysis right inside the browser.' },
+    ],
+  },
+  {
+    eyebrow: '03 · MAKE IT STICK',
+    title: 'Retain patterns instead of re-learning them every month',
+    items: [
+      { title: 'Think Before You Code', desc: 'Write your approach in plain English or Hinglish before coding — saved privately per problem inside the Arena.' },
+      { title: 'Spaced Revision & Mistake Journal', desc: 'Automatic 1d → 3d → 7d → 14d → 30d review scheduler plus a root-cause bug journal tagged by Edge Case, Wrong Pattern, TLE, or Off-by-One.' },
+      { title: 'Guilt-Free Comeback Mode', desc: 'Missed a few days? Welcome back with zero broken-streak guilt, best streak safely saved, and a calm 1-small-win mission.' },
+      { title: 'Company Sprint Planner', desc: 'Enter your placement date, daily free minutes (30–240 min), and target companies to build a realistic non-overloaded schedule.' },
+    ],
+  },
+  {
+    eyebrow: '04 · VISUALIZE & SIMULATE',
+    title: 'See every pointer, beat TLE, and practice explaining',
+    items: [
+      { title: '3D Memory & Pointer Visualizer', desc: 'Inspect stack frames, heap nodes, linked lists, trees, and AVL balancing interactively in 3D alongside synchronized code.' },
+      { title: 'Predict-the-Next-Step Traces', desc: 'Interactive step-through for Sliding Window, Two Pointers, and Recursion stacks that pauses so you predict before revealing.' },
+      { title: 'Groq AI Tutor (5 Modes)', desc: 'One-click switch between Full Tutor, 2 AM Intuition (No Code), Socratic Hints, Surgical Bug Diff, and Strict Mock Interviewer.' },
+      { title: '60s Pattern Speedrun + X-Ray', desc: 'Spot interview patterns under a 60-second clock. Toggle X-Ray Keywords to highlight exact trigger phrases and share your score.' },
+      { title: 'Complexity Boss Fight & Brute → Best', desc: 'Race O(N²), O(N log N), O(N), and O(log N) against a realistic 10⁸ ops/sec budget and unlock optimization tiers step-by-step.' },
+      { title: 'Break My Code + Ghost Race', desc: 'Load edge cases (duplicates, negatives, empty input), trace a small failing counterexample, and race your own past solving time.' },
+      { title: 'Timed Mock Rounds + Explain Step', desc: '15 / 25 / 45-min timed rounds with labels hidden, ending with an Explain Your Solution rubric and optional AI interviewer scoring.' },
+      { title: 'Honest Readiness & Consistency Board', desc: 'Self-tested score built strictly from unassisted solves (no hints opened) and real week-over-week progress — zero fake rankings.' },
+    ],
+  },
 ];
 
 export default function AuthGate() {
@@ -33,19 +75,20 @@ export default function AuthGate() {
   const [forgotSuccess, setForgotSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [activityIdx, setActivityIdx] = useState(0);
-  const [activityVisible, setActivityVisible] = useState(true);
+  // Interactive hero preview window (no fake users)
+  const [winStart, setWinStart] = useState(2);
+  const winEnd = Math.min(PREVIEW_ARR.length - 1, winStart + 2);
+  const winSum = PREVIEW_ARR.slice(winStart, winEnd + 1).reduce((a, b) => a + b, 0);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActivityVisible(false);
-      setTimeout(() => {
-        setActivityIdx(prev => (prev + 1) % SAMPLE_ACTIVITY_FEED.length);
-        setActivityVisible(true);
-      }, 400);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, []);
+  const scrollToAuth = (tab) => {
+    if (tab) {
+      setAuthTab(tab);
+      setAuthError('');
+      setForgotSuccess('');
+    }
+    const el = document.getElementById('auth-panel');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   const handleSignInSubmit = async (e) => {
     e.preventDefault();
@@ -144,284 +187,390 @@ export default function AuthGate() {
     <button
       type="button"
       className="password-toggle-btn"
-      onClick={() => setShowPassword(s => !s)}
+      onClick={() => setShowPassword((s) => !s)}
       title={showPassword ? 'Hide Password' : 'Show Password'}
+      aria-label={showPassword ? 'Hide password' : 'Show password'}
     >
-      {showPassword ? '🙈' : '👁'}
+      {showPassword ? 'Hide' : 'Show'}
     </button>
   );
 
   return (
-    <div className="auth-page-container">
-      <div className="auth-glow-bg"></div>
+    <div className="landing-root">
+      <div className="landing-bg-glow" aria-hidden="true" />
+      <div className="landing-bg-grid" aria-hidden="true" />
 
-      <div className="auth-side-promo">
-        <div className="promo-grid-lines"></div>
-        <div className="promo-glow-spot"></div>
-
-        <div className="promo-header">
-          <div className="auth-brand">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-            <span>dsaflow.app</span>
-          </div>
-          <span className="promo-edition-badge">Placement Edition</span>
+      {/* Top Navigation */}
+      <nav className="landing-nav" aria-label="Landing navigation">
+        <a href="#top" className="landing-brand">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
+          <span>dsaflow.app</span>
+        </a>
+        <div className="landing-nav-links">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#pricing">Pricing</a>
         </div>
+        <div className="landing-nav-cta">
+          <button type="button" className="btn btn-ghost" onClick={() => scrollToAuth('signin')}>Sign In</button>
+          <button type="button" className="btn btn-primary" onClick={() => scrollToAuth('signup')}>
+            Try Free · <span className="upgrade-strike">₹499</span> ₹99
+          </button>
+        </div>
+      </nav>
 
-        <div className="promo-main">
-          <h1 className="promo-headline">
-            Master DSA. <br />
-            <span className="gradient-text">Ace Your Placements.</span>
+      {/* Main Split Hero + Auth Card */}
+      <header className="landing-hero" id="top">
+        <div className="landing-hero-copy">
+          <div className="landing-pill-row">
+            <span className="landing-pill-live">
+              <i /> 80% Launch Discount · <span className="upgrade-strike">₹499</span> <strong>₹99 Lifetime</strong>
+            </span>
+            <span className="landing-pill-sub">Don&apos;t just solve. See through it.</span>
+          </div>
+
+          <h1 className="landing-h1">
+            Every coder starts stuck.
+            <span className="hero-gradient-animated"> Not every coder stays there.</span>
           </h1>
-          <p className="promo-subtext">
-            Interactive learning environment built for students preparing for product-based engineering interviews. Learn concepts visually and practice in real time.
+
+          <p className="landing-lead">
+            <strong>Stop collecting problems. Start cracking them.</strong> dsaflow.app brings a 7-phase Living Skill Map, 42 interactive lessons, 26 coding patterns, 31 offline 4-step hints, a 3D memory visualizer, a server-judged Coding Arena, Groq AI Tutor, spaced revision, and timed mock rounds into one fast workspace.
           </p>
 
-          <div className="promo-stats">
-            <div className="promo-stat-card">
-              <span className="stat-value">42</span>
-              <span className="stat-label">Modules</span>
-            </div>
-            <div className="promo-stat-card">
-              <span className="stat-value">4</span>
-              <span className="stat-label">Languages</span>
-            </div>
-            <div className="promo-stat-card">
-              <span className="stat-value">₹99</span>
-              <span className="stat-label">Lifetime</span>
+          <div className="landing-stats-grid">
+            <div><strong>42</strong><span>Modules</span></div>
+            <div><strong>26</strong><span>Patterns</span></div>
+            <div><strong>209</strong><span>Problems</span></div>
+            <div><strong>31</strong><span>4-Step Hints</span></div>
+            <div className="is-price">
+              <strong><span className="price-slash">₹499</span> ₹99</strong>
+              <span>80% Off · Lifetime</span>
             </div>
           </div>
 
-          <div style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '12px 16px', marginTop: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Demo Preview · Sample Activity</span>
+          {/* Interactive Sliding Window Snippet (zero fake users) */}
+          <div className="landing-mini-lab">
+            <div className="landing-mini-head">
+              <span>LIVE INTERACTIVE PREVIEW · SLIDING WINDOW</span>
+              <button
+                type="button"
+                className="hero-viz-step-btn"
+                onClick={() => setWinStart((s) => (s + 1 > PREVIEW_ARR.length - 3 ? 0 : s + 1))}
+              >
+                Slide Window →
+              </button>
             </div>
-            <div style={{ opacity: activityVisible ? 1 : 0, transition: 'opacity 0.4s ease', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(135deg, rgba(124,77,255,0.5), rgba(6,182,212,0.5))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: 700, color: '#fff' }}>
-                {SAMPLE_ACTIVITY_FEED[activityIdx].name[0]}
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: '#e2e8f0', lineHeight: 1.3 }}>
-                  <strong>{SAMPLE_ACTIVITY_FEED[activityIdx].name}</strong> · {SAMPLE_ACTIVITY_FEED[activityIdx].city}
-                </p>
-                <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
-                  {SAMPLE_ACTIVITY_FEED[activityIdx].action}
-                </p>
-              </div>
+            <div className="landing-mini-bars">
+              {PREVIEW_ARR.map((val, idx) => {
+                const active = idx >= winStart && idx <= winEnd;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`landing-mini-bar-col${active ? ' is-active' : ''}`}
+                    onClick={() => setWinStart(Math.min(idx, PREVIEW_ARR.length - 3))}
+                  >
+                    <small>{val}</small>
+                    <span style={{ height: `${Math.round((val / 13) * 100)}%` }} />
+                    <em>{idx === winStart ? 'L' : idx === winEnd ? 'R' : ''}</em>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-
-          <div className="promo-features-list">
-            <div className="promo-feature-card">
-              <span className="feature-icon">🧩</span>
-              <div className="feature-card-body">
-                <h4>Interactive Visualizers</h4>
-                <p>Step through code execution and watch structures update dynamically.</p>
-              </div>
-            </div>
-            <div className="promo-feature-card">
-              <span className="feature-icon">💻</span>
-              <div className="feature-card-body">
-                <h4>Built-in Coding Arena</h4>
-                <p>Solve problems in JavaScript, C++, Java, or Python with server-side test judging.</p>
-              </div>
-            </div>
-            <div className="promo-feature-card">
-              <span className="feature-icon">🧠</span>
-              <div className="feature-card-body">
-                <h4>Groq AI Tutor Integration</h4>
-                <p>Resolve doubts instantly with your personalized Groq-powered DSA tutor.</p>
-              </div>
+            <div className="landing-mini-foot">
+              <code>sum[{winStart}..{winEnd}] = {winSum}</code>
+              <span>O(N) single pass</span>
             </div>
           </div>
         </div>
-      </div>
 
-      <div className="auth-side-form">
-        <div className="auth-card">
-          <div className="auth-brand-mobile">
-            <div className="auth-brand">
-              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-              <span>dsaflow.app</span>
+        {/* Auth Card */}
+        <aside className="landing-auth-wrap" id="auth-panel" aria-label="Sign in or create account">
+          <div className="landing-auth-card">
+            <div className="landing-offer-strip">
+              <span className="trial-badge-dot" />
+              <div>
+                <strong>1-Day Free Trial</strong>
+                <small>Then <span className="price-slash">₹499</span> <b>₹99</b> one-time lifetime (80% OFF)</small>
+              </div>
             </div>
-            <p className="auth-subtitle">Structured DSA Learning for Technical Interviews</p>
-          </div>
 
-          <div className="trial-promo-badge">
-            <span className="trial-badge-dot"></span>
-            🎯 <strong>1-Day FREE Trial</strong> — Then ₹99 for Lifetime Access
-          </div>
+            {authTab !== 'forgot_password' && (
+              <div className="landing-auth-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'signin'}
+                  className={authTab === 'signin' ? 'is-active' : ''}
+                  onClick={() => { setAuthTab('signin'); setAuthError(''); setForgotSuccess(''); }}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'signup'}
+                  className={authTab === 'signup' ? 'is-active' : ''}
+                  onClick={() => { setAuthTab('signup'); setAuthError(''); setForgotSuccess(''); }}
+                >
+                  Sign Up Free
+                </button>
+              </div>
+            )}
 
-          {authTab !== 'forgot_password' && (
-            <div className="auth-tabs-pill">
-              <button className={`auth-tab-pill-btn ${authTab === 'signin' ? 'active' : ''}`} onClick={() => { setAuthTab('signin'); setAuthError(''); setForgotSuccess(''); }}>Sign In</button>
-              <button className={`auth-tab-pill-btn ${authTab === 'signup' ? 'active' : ''}`} onClick={() => { setAuthTab('signup'); setAuthError(''); setForgotSuccess(''); }}>Sign Up Free</button>
-            </div>
-          )}
+            {authTab === 'forgot_password' ? (
+              <form className="auth-form" onSubmit={handleForgotPasswordSubmit}>
+                <h2 className="auth-form-title">Reset Password</h2>
+                <p className="auth-form-desc">
+                  {!showForgotOtpScreen
+                    ? 'Enter your email and we will send a 6-digit recovery code.'
+                    : `Enter the code sent to ${forgotEmail} and your new password.`}
+                </p>
 
-          {authTab === 'forgot_password' ? (
-            <form className="auth-form" onSubmit={handleForgotPasswordSubmit}>
-              <h3 className="auth-form-title">Reset Password</h3>
-              <p className="auth-form-desc">
-                {!showForgotOtpScreen
-                  ? "Enter your email address and we'll send you a 6-digit recovery code."
-                  : `Enter the code sent to ${forgotEmail} and your new password.`}
-              </p>
-
-              {!showForgotOtpScreen ? (
-                <div className="form-group">
-                  <label>Email Address</label>
-                  <div className="input-with-icon">
-                    <input type="email" placeholder="your@email.com" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} required />
-                  </div>
-                </div>
-              ) : (
-                <>
+                {!showForgotOtpScreen ? (
                   <div className="form-group">
-                    <label>6-Digit Code</label>
-                    <div className="input-with-icon">
+                    <label htmlFor="forgot-email">Email Address</label>
+                    <input id="forgot-email" className="landing-input" type="email" placeholder="you@email.com" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} required />
+                  </div>
+                ) : (
+                  <>
+                    <div className="form-group">
+                      <label htmlFor="forgot-otp">6-Digit Code</label>
                       <input
+                        id="forgot-otp"
+                        className="landing-input landing-otp"
                         type="text"
                         placeholder="000000"
                         value={forgotOtpCode}
-                        onChange={e => setForgotOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onChange={(e) => setForgotOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         required
                         pattern="\d{6}"
                         maxLength={6}
-                        style={{ letterSpacing: '4px', textAlign: 'center', fontSize: '1.2rem', fontWeight: 'bold' }}
                       />
                     </div>
-                  </div>
-                  <div className="form-group">
-                    <label>New Password <span className="label-helper">(min 6 characters)</span></label>
-                    <div className="input-with-icon">
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder="Create a strong password"
-                        value={forgotNewPassword}
-                        onChange={e => setForgotNewPassword(e.target.value)}
-                        required
-                        minLength={6}
-                      />
-                      {renderPasswordToggle()}
+                    <div className="form-group">
+                      <label htmlFor="forgot-pass">New Password <span className="label-helper">(min 6 chars)</span></label>
+                      <div className="landing-pass-wrap">
+                        <input id="forgot-pass" className="landing-input" type={showPassword ? 'text' : 'password'} placeholder="Create a strong password" value={forgotNewPassword} onChange={(e) => setForgotNewPassword(e.target.value)} required minLength={6} />
+                        {renderPasswordToggle()}
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
-
-              {authError && <div className="auth-error">{authError}</div>}
-              {forgotSuccess && <div className="auth-success-alert">{forgotSuccess}</div>}
-
-              <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
-                <span className="btn-text">{authLoading ? '⏳ Processing...' : (!showForgotOtpScreen ? 'Send Reset Code' : 'Reset & Log In')}</span>
-              </button>
-
-              <p className="auth-form-footer-link">
-                {!showForgotOtpScreen ? (
-                  <>Remembered your password? <span onClick={() => { setAuthTab('signin'); setAuthError(''); setForgotSuccess(''); }}>Sign In →</span></>
-                ) : (
-                  <span onClick={() => { setShowForgotOtpScreen(false); setAuthError(''); setForgotSuccess(''); }}>← Try a different email</span>
+                  </>
                 )}
-              </p>
-            </form>
-          ) : authTab === 'signin' ? (
-            <form className="auth-form" onSubmit={handleSignInSubmit}>
-              <div className="form-group">
-                <label>Email Address</label>
-                <div className="input-with-icon">
-                  <input type="email" placeholder="your@email.com" value={signInEmail} onChange={e => setSignInEmail(e.target.value)} required />
+
+                {authError && <div className="auth-error">{authError}</div>}
+                {forgotSuccess && <div className="auth-success-alert">{forgotSuccess}</div>}
+
+                <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
+                  {authLoading ? 'Processing...' : (!showForgotOtpScreen ? 'Send Reset Code' : 'Reset & Sign In')}
+                </button>
+                <p className="auth-form-footer-link">
+                  {!showForgotOtpScreen ? (
+                    <>Remembered it? <span onClick={() => { setAuthTab('signin'); setAuthError(''); setForgotSuccess(''); }}>Sign In →</span></>
+                  ) : (
+                    <span onClick={() => { setShowForgotOtpScreen(false); setAuthError(''); setForgotSuccess(''); }}>← Try another email</span>
+                  )}
+                </p>
+              </form>
+            ) : authTab === 'signin' ? (
+              <form className="auth-form" onSubmit={handleSignInSubmit}>
+                <div className="form-group">
+                  <label htmlFor="signin-email">Email Address</label>
+                  <input id="signin-email" className="landing-input" type="email" placeholder="you@email.com" value={signInEmail} onChange={(e) => setSignInEmail(e.target.value)} required />
                 </div>
-              </div>
-              <div className="form-group">
-                <label style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                  <span>Password</span>
-                  <span onClick={() => { setAuthTab('forgot_password'); setAuthError(''); setForgotSuccess(''); }} className="auth-forgot-link">Forgot Password?</span>
-                </label>
-                <div className="input-with-icon">
-                  <input type={showPassword ? 'text' : 'password'} placeholder="Your password" value={signInPassword} onChange={e => setSignInPassword(e.target.value)} required />
-                  {renderPasswordToggle()}
+                <div className="form-group">
+                  <label htmlFor="signin-pass" className="landing-label-row">
+                    <span>Password</span>
+                    <button type="button" className="landing-link-btn" onClick={() => { setAuthTab('forgot_password'); setAuthError(''); setForgotSuccess(''); }}>
+                      Forgot password?
+                    </button>
+                  </label>
+                  <div className="landing-pass-wrap">
+                    <input id="signin-pass" className="landing-input" type={showPassword ? 'text' : 'password'} placeholder="Your password" value={signInPassword} onChange={(e) => setSignInPassword(e.target.value)} required />
+                    {renderPasswordToggle()}
+                  </div>
                 </div>
-              </div>
-              {authError && <div className="auth-error">{authError}</div>}
-              <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
-                <span className="btn-text">{authLoading ? '⏳ Signing In...' : 'Sign In'}</span>
-              </button>
-              <p className="auth-form-footer-link">
-                Don&apos;t have an account? <span onClick={() => setAuthTab('signup')}>Sign up free →</span>
-              </p>
-            </form>
-          ) : (
-            <form className="auth-form" onSubmit={handleSignUpSubmit}>
-              {!showOtpScreen ? (
-                <>
-                  <div className="form-group">
-                    <label>Full Name</label>
-                    <div className="input-with-icon">
-                      <input type="text" placeholder="Your full name" value={signUpName} onChange={e => setSignUpName(e.target.value)} required />
+                {authError && <div className="auth-error">{authError}</div>}
+                <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
+                  {authLoading ? 'Signing in...' : 'Sign In to Workspace →'}
+                </button>
+                <p className="auth-form-footer-link">
+                  New to dsaflow.app? <span onClick={() => setAuthTab('signup')}>Start your free trial →</span>
+                </p>
+              </form>
+            ) : (
+              <form className="auth-form" onSubmit={handleSignUpSubmit}>
+                {!showOtpScreen ? (
+                  <>
+                    <div className="form-group">
+                      <label htmlFor="signup-name">Full Name</label>
+                      <input id="signup-name" className="landing-input" type="text" placeholder="Your full name" value={signUpName} onChange={(e) => setSignUpName(e.target.value)} required />
                     </div>
-                  </div>
-                  <div className="form-group">
-                    <label>Email Address</label>
-                    <div className="input-with-icon">
-                      <input type="email" placeholder="your@email.com" value={signUpEmail} onChange={e => setSignUpEmail(e.target.value)} required />
+                    <div className="form-group">
+                      <label htmlFor="signup-email">Email Address</label>
+                      <input id="signup-email" className="landing-input" type="email" placeholder="you@email.com" value={signUpEmail} onChange={(e) => setSignUpEmail(e.target.value)} required />
                     </div>
-                  </div>
-                  <div className="form-group">
-                    <label>WhatsApp Number <span className="label-helper">(for placement alerts)</span></label>
-                    <div className="input-with-icon">
-                      <input type="tel" placeholder="+91 98765 43210" value={signUpPhone} onChange={e => setSignUpPhone(e.target.value)} required />
+                    <div className="form-group">
+                      <label htmlFor="signup-phone">WhatsApp Number <span className="label-helper">(optional updates)</span></label>
+                      <input id="signup-phone" className="landing-input" type="tel" placeholder="+91 98765 43210" value={signUpPhone} onChange={(e) => setSignUpPhone(e.target.value)} required />
                     </div>
-                  </div>
-                  <div className="form-group">
-                    <label>Password <span className="label-helper">(min 6 characters)</span></label>
-                    <div className="input-with-icon">
-                      <input type={showPassword ? 'text' : 'password'} placeholder="Create a strong password" value={signUpPassword} onChange={e => setSignUpPassword(e.target.value)} required minLength={6} />
-                      {renderPasswordToggle()}
+                    <div className="form-group">
+                      <label htmlFor="signup-pass">Password <span className="label-helper">(min 6 chars)</span></label>
+                      <div className="landing-pass-wrap">
+                        <input id="signup-pass" className="landing-input" type={showPassword ? 'text' : 'password'} placeholder="Create a strong password" value={signUpPassword} onChange={(e) => setSignUpPassword(e.target.value)} required minLength={6} />
+                        {renderPasswordToggle()}
+                      </div>
                     </div>
-                  </div>
-                  {authError && <div className="auth-error">{authError}</div>}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginBottom: '16px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    <input type="checkbox" id="terms-checkbox" required style={{ marginTop: '4px', cursor: 'pointer', accentColor: 'var(--accent-cyan)' }} />
-                    <label htmlFor="terms-checkbox" style={{ cursor: 'pointer', lineHeight: '1.4' }}>
-                      I agree to the <span style={{ color: 'var(--accent-cyan)' }}>Terms of Service</span> and <span style={{ color: 'var(--accent-cyan)' }}>Privacy Policy</span>.
+                    {authError && <div className="auth-error">{authError}</div>}
+                    <label className="landing-terms">
+                      <input type="checkbox" required />
+                      <span>I agree to the Terms of Service and Privacy Policy.</span>
                     </label>
-                  </div>
-                  <button type="submit" className="btn btn-accent auth-submit-btn" disabled={authLoading}>
-                    <span className="btn-text">{authLoading ? '⏳ Sending OTP...' : '🚀 Start Free Trial'}</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="form-group" style={{ textAlign: 'center', marginBottom: '24px' }}>
-                    <label style={{ fontSize: '1.1rem', color: '#f8fafc', marginBottom: '8px' }}>Verify Your Email</label>
-                    <p style={{ fontSize: '0.85rem', color: '#94a3b8', margin: 0 }}>We&apos;ve sent a 6-digit code to <strong>{signUpEmail}</strong></p>
-                  </div>
-                  <div className="form-group">
-                    <div className="input-with-icon">
+                    <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
+                      {authLoading ? 'Sending OTP...' : 'Start 1-Day Free Trial →'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="form-group" style={{ textAlign: 'center' }}>
+                      <h2 className="auth-form-title">Verify your email</h2>
+                      <p className="auth-form-desc">Enter the 6-digit code sent to <strong>{signUpEmail}</strong></p>
+                    </div>
+                    <div className="form-group">
                       <input
+                        className="landing-input landing-otp"
                         type="text"
-                        placeholder="Enter 6-digit code"
+                        placeholder="000000"
                         value={otpCode}
-                        onChange={e => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         required
                         pattern="\d{6}"
                         maxLength={6}
-                        style={{ letterSpacing: '4px', textAlign: 'center', fontSize: '1.2rem', fontWeight: 'bold' }}
+                        aria-label="6-digit verification code"
                       />
                     </div>
-                  </div>
-                  {authError && <div className="auth-error">{authError}</div>}
-                  <button type="submit" className="btn btn-accent auth-submit-btn" disabled={authLoading}>
-                    <span className="btn-text">{authLoading ? '⏳ Verifying...' : 'Verify & Create Account'}</span>
-                  </button>
-                  <p className="auth-form-footer-link" style={{ marginTop: '16px', textAlign: 'center' }}>
-                    Didn&apos;t receive code? <span onClick={() => { setShowOtpScreen(false); setAuthError(''); }}>Go back</span>
-                  </p>
-                </>
-              )}
-            </form>
-          )}
-        </div>
-      </div>
+                    {authError && <div className="auth-error">{authError}</div>}
+                    <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
+                      {authLoading ? 'Verifying...' : 'Verify & Create Account →'}
+                    </button>
+                    <p className="auth-form-footer-link">
+                      Didn&apos;t get the email? <span onClick={() => { setShowOtpScreen(false); setAuthError(''); }}>Go back</span>
+                    </p>
+                  </>
+                )}
+              </form>
+            )}
+
+            <div className="landing-trust-line">
+              Secured OTP auth · Server-verified Razorpay payments · No fake testimonials
+            </div>
+          </div>
+        </aside>
+      </header>
+
+      {/* Complete Feature Matrix (indexable by search engines) */}
+      <main className="landing-main">
+        <section className="landing-section" id="features">
+          <div className="landing-section-head">
+            <span className="proof-eyebrow">EVERYTHING INSIDE DSAFLOW.APP</span>
+            <h2>Every tool you need to learn, unblock, remember, and test yourself.</h2>
+            <p>One focused workspace built for real engineering interviews — no cluttered tabs, no fabricated ratings.</p>
+          </div>
+
+          <div className="landing-groups">
+            {FEATURE_GROUPS.map((group) => (
+              <div key={group.eyebrow} className="landing-group">
+                <div className="landing-group-head">
+                  <span className="proof-eyebrow">{group.eyebrow}</span>
+                  <h3>{group.title}</h3>
+                </div>
+                <div className="landing-feature-grid">
+                  {group.items.map((feat) => (
+                    <article key={feat.title} className="landing-feature-card">
+                      <h4>{feat.title}</h4>
+                      <p>{feat.desc}</p>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* How It Works */}
+        <section className="landing-section" id="how-it-works">
+          <div className="landing-section-head">
+            <span className="proof-eyebrow">HOW IT WORKS</span>
+            <h2>From blank editor to unassisted solves</h2>
+          </div>
+          <div className="landing-steps">
+            <div className="landing-step">
+              <span>01</span>
+              <h3>Find your starting point</h3>
+              <p>Take the optional 10-minute placement check or hit Continue right from Phase 0.</p>
+            </div>
+            <div className="landing-step">
+              <span>02</span>
+              <h3>Follow your Daily Mission</h3>
+              <p>1 concept, 3 hinted problems, and 1 spaced revision each day — with Focus Mode to cut noise.</p>
+            </div>
+            <div className="landing-step">
+              <span>03</span>
+              <h3>Test without help</h3>
+              <p>Use Blind Guess Mode, Timed Mock Rounds, and Break My Code to build real self-tested readiness.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Transparent Pricing */}
+        <section className="landing-section" id="pricing">
+          <div className="landing-section-head">
+            <span className="proof-eyebrow">SIMPLE, ONE-TIME PRICING</span>
+            <h2>Try everything free first. Upgrade once — no subscriptions.</h2>
+          </div>
+          <div className="landing-pricing-grid">
+            <div className="landing-price-card">
+              <span className="landing-price-tag">START HERE</span>
+              <h3>24-Hour Free Trial</h3>
+              <div className="landing-price-num"><strong>₹0</strong><small>full access for 24 hours</small></div>
+              <ul>
+                <li>All 42 DSA modules &amp; 7 quizzes</li>
+                <li>3D Visualizer, Arena &amp; Online IDE</li>
+                <li>31 offline 4-step hints &amp; AI Tutor</li>
+                <li>No card required to start</li>
+              </ul>
+              <button type="button" className="btn btn-secondary" onClick={() => scrollToAuth('signup')}>
+                Start Free Trial →
+              </button>
+            </div>
+
+            <div className="landing-price-card is-featured">
+              <span className="landing-price-tag is-amber">80% OFF · LAUNCH DISCOUNT</span>
+              <h3>Lifetime Access</h3>
+              <div className="landing-price-num">
+                <span className="price-slash-lg">₹499</span>
+                <strong>₹99</strong>
+                <small>one-time payment</small>
+              </div>
+              <ul>
+                <li>Everything in the free trial, forever</li>
+                <li>No monthly renewals or hidden upsells</li>
+                <li>Spaced revision, mistake journal &amp; sprint planner</li>
+                <li>Server-verified Razorpay checkout (UPI / Cards / Netbanking)</li>
+              </ul>
+              <button type="button" className="btn btn-primary" onClick={() => scrollToAuth('signup')}>
+                Claim ₹99 Lifetime (was ₹499) →
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="landing-footer">
+        <strong>dsaflow.app</strong>
+        <span>42 Modules · 26 Patterns · 209 Problems · 4 Languages · Built for real DSA mastery.</span>
+      </footer>
     </div>
   );
 }

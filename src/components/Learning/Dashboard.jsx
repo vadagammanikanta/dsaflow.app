@@ -354,7 +354,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── Guilt-Free Comeback Banner (shown after 2+ days away) ── */}
-      {showComeback && (
+      {!focusMode && showComeback && (
         <div className="card comeback-banner">
           <div>
             <span className="proof-eyebrow">WELCOME BACK • ZERO GUILT</span>
@@ -386,7 +386,7 @@ export default function Dashboard() {
       )}
 
       {/* ── Optional 10-Min Placement Diagnostic Banner ── */}
-      {!appState.placementResult && !appState.placementDismissed && (
+      {!focusMode && !appState.placementResult && !appState.placementDismissed && (
         <div className="card placement-banner">
           <div>
             <span className="proof-eyebrow">NEW HERE? • OPTIONAL 10-MIN CHECK</span>
@@ -409,6 +409,7 @@ export default function Dashboard() {
       )}
 
       {/* ── Daily Mission: 1 Concept, 3 Problems, 1 Revision ── */}
+      {!focusMode && (
       <div className="card mission-card">
         <div className="mission-head">
           <div>
@@ -533,21 +534,30 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ── Power Arcade Launch Strip (or Focus War Room) ── */}
       {focusMode ? (
-        <div className="card warroom-strip">
+        <div className="card warroom-strip warroom-strip--solo">
           <div className="warroom-header">
             <div>
-              <span className="proof-eyebrow">FOCUS MODE • HIGHEST-ROI ACTIONS</span>
-              <h3>Just nail these 3 things today.</h3>
+              <span className="proof-eyebrow">FOCUS MODE ACTIVE • ALL DISTRACTIONS HIDDEN</span>
+              <h3>Just nail these 3 high-ROI actions today.</h3>
+              <p className="warroom-sub">Everything else on the dashboard is tucked away until you click <strong>Exit Focus Mode</strong>.</p>
             </div>
             {interviewDaysLeft !== null && (
               <span className="warroom-countdown">{countdownLabel}</span>
             )}
           </div>
           <div className="warroom-tasks">
-            <button type="button" className="warroom-task" onClick={() => navigate('/learn')}>
+            <button
+              type="button"
+              className="warroom-task"
+              onClick={() => {
+                if (nextLesson?.id) updateAppState({ activeLessonId: nextLesson.id });
+                navigate('/learn');
+              }}
+            >
               <span className="warroom-step">01</span>
               <div>
                 <strong>Complete Next Module</strong>
@@ -572,8 +582,17 @@ export default function Dashboard() {
               <span className="warroom-go">→</span>
             </button>
           </div>
+          <div className="warroom-footer-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => openStuckHints(dailyMission.problems[0]?.id || 'two-sum')}>
+              Stuck? Open 4-Step Hints
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setFocusMode(false)}>
+              Exit Focus Mode
+            </button>
+          </div>
         </div>
       ) : (
+        <>
         <div className="arcade-strip">
           <button type="button" className="arcade-card" onClick={() => navigate('/speedrun')}>
             <span className="arcade-kicker">NEW • 60S GAME</span>
@@ -600,7 +619,6 @@ export default function Dashboard() {
             <span className="arcade-link">Start round →</span>
           </button>
         </div>
-      )}
 
       {/* ── Honest Readiness Score (Strictly Unassisted Practice) ── */}
       <div className="card readiness-card">
@@ -837,7 +855,7 @@ export default function Dashboard() {
             <button id="referral-copy-btn" onClick={handleCopyReferral} style={{ background: 'var(--accent-purple-glow)', border: '1px solid rgba(124,77,255,0.3)', color: 'var(--accent-purple)', borderRadius: '6px', padding: '4px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📋 Copy Link</button>
           </div>
         </div>
-        <a href={`https://wa.me/?text=${encodeURIComponent(`🚀 Hey! Join dsaflow.app — India's best DSA platform for placements! Start FREE → ${referralLink}`)}`} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, fontSize: '0.82rem', padding: '10px 16px', borderRadius: '10px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+        <a href={`https://wa.me/?text=${encodeURIComponent(`Hey! Practice DSA visually with dsaflow.app (42 modules, 26 patterns, AI tutor & Arena). Start with a free 1-day trial → ${referralLink}`)}`} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, fontSize: '0.82rem', padding: '10px 16px', borderRadius: '10px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
           WhatsApp Invite
         </a>
@@ -878,6 +896,8 @@ export default function Dashboard() {
           );
         })}
       </div>
+      </>
+      )}
     </section>
   );
 }

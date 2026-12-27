@@ -15,6 +15,7 @@ import './index.css';
 import './styles/components.css';
 import './styles/ai.css';
 import './styles/powerup.css';
+import './styles/landing.css';
 
 const Arena = lazy(() => import('./components/Arena/Arena'));
 const WebIDE = lazy(() => import('./components/IDE/WebIDE'));

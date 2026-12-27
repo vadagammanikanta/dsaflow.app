@@ -213,7 +213,7 @@ export default function Header() {
           </svg>
           <input
             type="text"
-            placeholder="Search topics..."
+            placeholder="Search..."
             value={searchVal}
             onChange={handleSearchChange}
             onFocus={() => { if (searchVal.trim().length >= 2) setDropdownVisible(true); }}
@@ -247,10 +247,12 @@ export default function Header() {
       <div className="header-right">
         {/* Trial timer countdown */}
         {trial && trial.isActive && !trial.isPaid && (
-          <div className="trial-timer-pill">
+          <div className="trial-timer-pill" title="Limited-time 80% launch discount: ₹499 → ₹99 lifetime">
             <span>⏰</span>
-            <span>{formatCountdown(timeLeft)} left</span>
-            <button className="upgrade-inline-btn" onClick={handleUpgrade}>Upgrade ₹99</button>
+            <span>{formatCountdown(timeLeft)}</span>
+            <button className="upgrade-inline-btn" onClick={handleUpgrade}>
+              Upgrade <span className="upgrade-strike">₹499</span> <strong>₹99</strong>
+            </button>
           </div>
         )}
 

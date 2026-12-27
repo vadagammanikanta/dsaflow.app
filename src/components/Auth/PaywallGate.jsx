@@ -31,7 +31,7 @@ export default function PaywallGate() {
         <div className="payment-price">
           <span className="price-original">₹499</span>
           <span className="price-current">₹99</span>
-          <span className="price-badge">ONE-TIME</span>
+          <span className="price-badge">80% OFF · ONE-TIME</span>
         </div>
         <p className="payment-desc">One-time payment • Lifetime access • Server-verified checkout</p>
 
@@ -45,7 +45,7 @@ export default function PaywallGate() {
         </div>
 
         <button className="btn btn-accent payment-cta" onClick={handlePayNow} disabled={paymentLoading}>
-          {paymentLoading ? '⏳ Verifying Payment...' : '💳 Pay ₹99 — Unlock Lifetime Access'}
+          {paymentLoading ? '⏳ Verifying Payment...' : '💳 Pay ₹99 (was ₹499) — Unlock Lifetime Access'}
         </button>
         <div className="payment-security">
           🔒 Verified by Razorpay &amp; server signature check • Support:{' '}

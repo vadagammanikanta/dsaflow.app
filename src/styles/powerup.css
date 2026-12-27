@@ -1730,3 +1730,25 @@ button.hero-viz-col {
 @media (max-width: 820px) {
   .sprint-row { grid-template-columns: 1fr; }
 }
+
+/* Focus Mode Solo Polish + Header Search Spacing */
+.warroom-strip--solo {
+  padding: 26px 28px;
+  border-color: rgba(224, 154, 60, 0.48);
+  box-shadow: 0 18px 48px -20px rgba(224, 154, 60, 0.25);
+}
+.warroom-sub {
+  margin: 6px 0 0;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+.warroom-footer-actions {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 1380px) {
+  .header-cmdk-trigger { display: none; }
+}
