@@ -11,6 +11,7 @@ import {
   daysUntilDateKey,
 } from '../../shared/dates.js';
 import { readScopedJson, writeScopedJson, STORAGE_KEYS } from '../services/storage.js';
+import { createRevisionItem, scheduleNextRevision, daysSinceDateKey } from '../../shared/revision.js';
 
 const AppContext = createContext();
 
@@ -110,6 +111,7 @@ function createEmptyAppState() {
     activeLessonId: 'language-syntax',
     dayStreak: 1,
     bestStreak: 1,
+    daysAwayOnReturn: 0,
     lastActiveDate: todayStr(),
     interviewDate: null,
     dailyMinutes: 60,
@@ -158,6 +160,7 @@ export function sanitizeAndRefreshState(raw) {
   const today = todayStr();
   const lastActive = merged.lastActiveDate || null;
   if (lastActive !== today) {
+    merged.daysAwayOnReturn = lastActive ? daysSinceDateKey(lastActive) : 0;
     merged.dayStreak = computeStreak(lastActive, merged.dayStreak || 0);
     merged.bestStreak = Math.max(merged.bestStreak || 1, merged.dayStreak || 1);
     merged.lastActiveDate = today;
@@ -453,6 +456,71 @@ export function AppProvider({ children }) {
     }));
   };
 
+  const saveApproachNote = (problemId, text) => {
+    if (!problemId) return;
+    setAppState(prev => ({
+      ...prev,
+      approachNotes: { ...(prev.approachNotes || {}), [problemId]: text },
+    }));
+  };
+
+  const upsertRevisionItem = ({ id, title, type = 'problem', pattern = '' }) => {
+    if (!id || !title) return;
+    setAppState(prev => {
+      const queue = Array.isArray(prev.revisionQueue) ? prev.revisionQueue : [];
+      if (queue.some(item => item.id === id)) return prev;
+      return {
+        ...prev,
+        revisionQueue: [createRevisionItem({ id, title, type, pattern, nowKey: todayStr() }), ...queue],
+      };
+    });
+  };
+
+  const rateRevisionItem = (itemId, rating) => {
+    const today = todayStr();
+    setAppState(prev => {
+      const queue = Array.isArray(prev.revisionQueue) ? prev.revisionQueue : [];
+      return {
+        ...prev,
+        revisionQueue: queue.map(item =>
+          item.id === itemId ? scheduleNextRevision(item, rating, today) : item
+        ),
+      };
+    });
+  };
+
+  const addMistakeEntry = ({ title, tag, note }) => {
+    if (!title || !note) return;
+    const entry = {
+      id: `m-${Date.now()}`,
+      title,
+      tag: tag || 'Edge Case',
+      note,
+      dateKey: todayStr(),
+      reviewed: false,
+    };
+    setAppState(prev => ({
+      ...prev,
+      mistakeJournal: [entry, ...(Array.isArray(prev.mistakeJournal) ? prev.mistakeJournal : [])].slice(0, 200),
+    }));
+  };
+
+  const deleteMistakeEntry = (id) => {
+    setAppState(prev => ({
+      ...prev,
+      mistakeJournal: (prev.mistakeJournal || []).filter(m => m.id !== id),
+    }));
+  };
+
+  const toggleMistakeReviewed = (id) => {
+    setAppState(prev => ({
+      ...prev,
+      mistakeJournal: (prev.mistakeJournal || []).map(m =>
+        m.id === id ? { ...m, reviewed: !m.reviewed } : m
+      ),
+    }));
+  };
+
   const interviewDaysLeft = daysUntilDateKey(appState.interviewDate);
 
   const markPOTDSolved = (potdId) => {
@@ -523,6 +591,12 @@ export function AppProvider({ children }) {
       toggleDailyMissionProblem,
       toggleDailyMissionSlot,
       savePlacementResult,
+      saveApproachNote,
+      upsertRevisionItem,
+      rateRevisionItem,
+      addMistakeEntry,
+      deleteMistakeEntry,
+      toggleMistakeReviewed,
       mobileMenuOpen,
       setMobileMenuOpen,
       checkNightOwlBadge,

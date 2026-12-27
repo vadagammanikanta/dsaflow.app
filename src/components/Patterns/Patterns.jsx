@@ -573,6 +573,9 @@ export default function Patterns() {
   const [filterDiff, setFilterDiff] = useState('All');
   const [noteKey, setNoteKey] = useState(null); // 'patternId-probIdx'
   const [noteText, setNoteText] = useState('');
+  const [blindMode, setBlindMode] = useState(false);
+  const [blindRevealed, setBlindRevealed] = useState({});
+  const [blindGuesses, setBlindGuesses] = useState({});
 
   // Total problems solved across ALL patterns
   const totalSolved = Object.values(appState.patternProgress || {})
@@ -587,6 +590,27 @@ export default function Patterns() {
       return matchSearch && matchDiff;
     });
   }, [search, filterDiff]);
+
+  const blindProblems = useMemo(() => {
+    if (!blindMode) return [];
+    const list = [];
+    for (const p of PATTERNS) {
+      for (let i = 0; i < Math.min(2, p.problems.length); i += 1) {
+        const prob = p.problems[i];
+        list.push({
+          key: `${p.id}-${i}`,
+          name: prob.name,
+          difficulty: prob.difficulty,
+          leetcode: prob.leetcode,
+          answer: p.name,
+          hint: p.useCases?.[0] || p.description,
+        });
+      }
+    }
+    return list.sort((a, b) => (a.name.length * 7 + a.name.charCodeAt(0)) - (b.name.length * 7 + b.name.charCodeAt(0)));
+  }, [blindMode]);
+
+  const patternNames = useMemo(() => PATTERNS.map((p) => p.name), []);
 
   const active = selected !== null ? PATTERNS.find(p => p.id === selected) : null;
 
@@ -629,16 +653,71 @@ export default function Patterns() {
           {['All', 'Beginner', 'Intermediate', 'Advanced'].map(d => (
             <button
               key={d}
-              className={`patterns-filter-btn ${filterDiff === d ? 'active' : ''}`}
-              onClick={() => setFilterDiff(d)}
+              className={`patterns-filter-btn ${filterDiff === d && !blindMode ? 'active' : ''}`}
+              onClick={() => { setFilterDiff(d); setBlindMode(false); }}
             >
               {d}
             </button>
           ))}
+          <button
+            type="button"
+            className={`patterns-filter-btn blind-toggle-btn ${blindMode ? 'active' : ''}`}
+            onClick={() => setBlindMode(b => !b)}
+            title="Hide topic labels and company tags so you practice spotting patterns blind"
+          >
+            {blindMode ? 'Exit Guess Mode' : 'Guess the Pattern'}
+          </button>
         </div>
       </div>
 
-      {/* Main Layout: Grid + Detail Pane */}
+      {blindMode ? (
+        <div className="blind-grid">
+          {blindProblems.map((bp) => {
+            const picked = blindGuesses[bp.key] || '';
+            const revealed = Boolean(blindRevealed[bp.key]);
+            const isCorrect = picked === bp.answer;
+            return (
+              <div key={bp.key} className={`card blind-card${revealed ? (isCorrect ? ' is-correct' : ' is-revealed') : ''}`}>
+                <div className="blind-card-top">
+                  <span className="blind-hidden-label">Topic Hidden</span>
+                  <span className={`pattern-diff-badge ${bp.difficulty.toLowerCase()}`}>{bp.difficulty}</span>
+                </div>
+                <h3 className="blind-card-title">{bp.name}</h3>
+                <select
+                  className="stuck-select"
+                  value={picked}
+                  onChange={(e) => setBlindGuesses((prev) => ({ ...prev, [bp.key]: e.target.value }))}
+                  aria-label={`Guess pattern for ${bp.name}`}
+                >
+                  <option value="">Pick the pattern...</option>
+                  {patternNames.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+                <div className="blind-card-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setBlindRevealed((prev) => ({ ...prev, [bp.key]: true }))}
+                  >
+                    {revealed ? 'Revealed' : 'Check Answer'}
+                  </button>
+                  <a href={bp.leetcode} target="_blank" rel="noreferrer" className="btn btn-secondary">
+                    Problem ↗
+                  </a>
+                </div>
+                {revealed && (
+                  <div className={`blind-answer${isCorrect ? ' is-correct' : ''}`}>
+                    <strong>{isCorrect ? `Correct! ${bp.answer}` : `Pattern: ${bp.answer}`}</strong>
+                    <small>{bp.hint}</small>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+      /* Main Layout: Grid + Detail Pane */
       <div className="patterns-layout">
         {/* Pattern Cards Grid */}
         <div className="patterns-grid">
@@ -788,6 +867,7 @@ export default function Patterns() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

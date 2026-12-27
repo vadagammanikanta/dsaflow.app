@@ -9,7 +9,7 @@ import { apiFetch } from '../../services/apiClient.js';
 import { readScopedJson, writeScopedJson, readScopedString, STORAGE_KEYS } from '../../services/storage.js';
 
 export default function Arena() {
-  const { appState, updateAppState } = useApp();
+  const { appState, updateAppState, saveApproachNote, upsertRevisionItem } = useApp();
   const { user } = useAuth();
   const uid = user?.uid || null;
 
@@ -36,6 +36,7 @@ export default function Arena() {
   const [explainResult, setExplainResult] = useState('');
   const [explainLoading, setExplainLoading] = useState(false);
   const [showExplain, setShowExplain] = useState(false);
+  const [showThinkBox, setShowThinkBox] = useState(true);
   const [celebrateBurst, setCelebrateBurst] = useState(false);
 
   // Complexity State hooks
@@ -253,6 +254,14 @@ export default function Arena() {
         if (data.allPassed) {
           setCelebrateBurst(true);
           setTimeout(() => setCelebrateBurst(false), 2400);
+          if (activeProblem) {
+            upsertRevisionItem({
+              id: activeProblem.id,
+              title: activeProblem.title,
+              type: 'problem',
+              pattern: activeProblem.category || 'Arena',
+            });
+          }
         }
 
         setOutput([header, hiddenSummary, ...lines].filter(Boolean).join('\n\n════════════════════════════════\n\n'));
@@ -375,6 +384,27 @@ export default function Arena() {
               </option>
             ))}
           </select>
+        </div>
+
+        {/* Think Before You Code (English / Hinglish) */}
+        <div className="think-box">
+          <button
+            type="button"
+            className="think-box-toggle"
+            onClick={() => setShowThinkBox((v) => !v)}
+          >
+            <span>Think Before You Code</span>
+            <small>{showThinkBox ? 'Hide' : 'Write idea in English / Hinglish'}</small>
+          </button>
+          {showThinkBox && (
+            <textarea
+              className="think-box-input"
+              rows={3}
+              placeholder="Plain English ya Hinglish mein idea likho before coding... (e.g. 'ek hashmap rakhunga, target - nums[i] check karunga')"
+              value={appState.approachNotes?.[activeProblemId] || ''}
+              onChange={(e) => saveApproachNote(activeProblemId, e.target.value)}
+            />
+          )}
         </div>
 
         {/* LeetCode / GFG Problem Importer */}

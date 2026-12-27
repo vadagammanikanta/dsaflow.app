@@ -9,6 +9,7 @@ import ProofCardModal from './ProofCardModal';
 import { getTodayPOTD, BADGES, getWeekKey } from '../../context/AppContext';
 import { todayStr, msUntilNextLocalMidnight } from '../../../shared/dates.js';
 import { buildDailyMission } from '../../../shared/mission.js';
+import { getDueRevisions } from '../../../shared/revision.js';
 
 const QUOTES = [
   { text: "An algorithm must be seen to be believed.", author: "Donald Knuth" },
@@ -134,15 +135,28 @@ export default function Dashboard() {
   const nextLesson = (activeLesson && !appState.completedLessons.includes(activeLesson.id))
     ? activeLesson
     : (curriculum.find(l => !appState.completedLessons.includes(l.id)) || activeLesson || curriculum[0]);
-  const dailyMission = useMemo(
-    () => buildDailyMission({
+  const dailyMission = useMemo(() => {
+    const base = buildDailyMission({
       completedLessons: appState.completedLessons,
       curriculum,
       now: clockNow,
       problemCount: 3,
-    }),
-    [appState.completedLessons, clockNow]
-  );
+    });
+    const due = getDueRevisions(appState.revisionQueue, todayKey);
+    if (due.length > 0) {
+      return {
+        ...base,
+        revision: {
+          type: due[0].type || 'problem',
+          id: due[0].id,
+          title: due[0].title,
+          meta: `Due spaced revision • ${due[0].pattern || 'Review'}`,
+        },
+      };
+    }
+    return base;
+  }, [appState.completedLessons, appState.revisionQueue, clockNow, todayKey]);
+  const showComeback = (appState.daysAwayOnReturn || 0) >= 2;
   const missionState = appState.dailyMissionDone?.[todayKey] || { concept: false, problems: [], revision: false };
   const missionDoneCount =
     (missionState.concept || (dailyMission.concept && appState.completedLessons.includes(dailyMission.concept.id)) ? 1 : 0) +
@@ -320,6 +334,38 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* ── Guilt-Free Comeback Banner (shown after 2+ days away) ── */}
+      {showComeback && (
+        <div className="card comeback-banner">
+          <div>
+            <span className="proof-eyebrow">WELCOME BACK • ZERO GUILT</span>
+            <strong>Good to see you again — your progress is completely safe.</strong>
+            <small>
+              Best streak saved: <strong>{appState.bestStreak || dayStreak} day(s)</strong>. Forget catching up everything — just knock out one 10-minute win today.
+            </small>
+          </div>
+          <div className="placement-banner-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                updateAppState({ daysAwayOnReturn: 0 });
+                navigate('/learn');
+              }}
+            >
+              Take 1 Small Win →
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => updateAppState({ daysAwayOnReturn: 0 })}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ── Optional 10-Min Placement Diagnostic Banner ── */}
       {!appState.placementResult && !appState.placementDismissed && (
         <div className="card placement-banner">
@@ -461,8 +507,8 @@ export default function Dashboard() {
                   Recall Hints
                 </button>
               )}
-              <button type="button" className="btn btn-secondary" onClick={handleWhatsAppShare}>
-                Share
+              <button type="button" className="btn btn-secondary" onClick={() => navigate('/revisions')}>
+                Journal
               </button>
             </div>
           </div>
