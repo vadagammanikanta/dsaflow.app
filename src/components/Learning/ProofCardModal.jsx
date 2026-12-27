@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { curriculum } from '../../../modules/learning/content_a2z';
 
 export default function ProofCardModal({ userName, completedLessons = [], dayStreak = 1, problemsSolved = 0, potdStreak = 0, onClose }) {
@@ -52,7 +53,20 @@ export default function ProofCardModal({ userName, completedLessons = [], dayStr
     window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
-  return (
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
+
+  const modalContent = (
     <div className="proof-backdrop" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Progress Proof Card">
       <div className="proof-modal" onMouseDown={(e) => e.stopPropagation()}>
         <button type="button" className="proof-close" onClick={onClose} aria-label="Close">×</button>
@@ -116,4 +130,6 @@ export default function ProofCardModal({ userName, completedLessons = [], dayStr
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }

@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { DSAQuizEngine } from '../../../modules/learning/gemini-code-1780222651558';
+import { curriculum } from '../../../modules/learning/content_a2z';
 import { resourceLibrary } from './resource_library';
 import VideoEmbed from './VideoEmbed';
 import PlacementIntelligence from './PlacementIntelligence';
@@ -438,9 +439,22 @@ function LessonComplexityPlot({ timeComplexity }) {
 }
 
 export default function LessonViewer({ lesson }) {
-  const { appState, markLessonCompleted } = useApp();
+  const { appState, updateAppState, markLessonCompleted } = useApp();
   const navigate = useNavigate();
   const contentRef = useRef(null);
+  const [celebrating, setCelebrating] = useState(false);
+
+  const isLessonCompleted = Boolean(lesson && appState.completedLessons.includes(lesson.id));
+  const lessonIdx = lesson ? curriculum.findIndex((item) => item.id === lesson.id) : -1;
+  const nextLessonItem = lessonIdx >= 0 && lessonIdx < curriculum.length - 1 ? curriculum[lessonIdx + 1] : null;
+  const doneAfterThis = Math.min(curriculum.length, appState.completedLessons.length + (isLessonCompleted ? 0 : 1));
+
+  const handleCompleteClick = () => {
+    if (!lesson || isLessonCompleted) return;
+    markLessonCompleted(lesson.id);
+    setCelebrating(true);
+    setTimeout(() => setCelebrating(false), 850);
+  };
 
 
 
@@ -1027,20 +1041,58 @@ export default function LessonViewer({ lesson }) {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="lesson-action-dock">
+        <div className="complete-cta-wrap">
+          <button
+            type="button"
+            onClick={handleCompleteClick}
+            className={`complete-cta-btn ${isLessonCompleted ? 'is-done' : ''} ${celebrating ? 'is-celebrating' : ''}`}
+            aria-pressed={isLessonCompleted}
+          >
+            <span className="complete-cta-ring" aria-hidden="true">
+              {isLessonCompleted ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              ) : (
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </span>
+            <span>{isLessonCompleted ? 'Completed · Mastered' : 'Mark as Complete'}</span>
+            <span className="complete-cta-chip">
+              {isLessonCompleted ? `${appState.completedLessons.length}/${curriculum.length}` : `→ ${doneAfterThis}/${curriculum.length}`}
+            </span>
+          </button>
 
-        <button 
-          onClick={() => markLessonCompleted(lesson.id)}
-          className={`btn ${appState.completedLessons.includes(lesson.id) ? 'btn-secondary' : 'btn-accent'}`}
-          style={{
-            color: appState.completedLessons.includes(lesson.id) ? 'var(--accent-emerald)' : 'var(--text-primary)',
-            fontWeight: '600'
-          }}
-        >
-          {appState.completedLessons.includes(lesson.id) ? '✅ Completed' : '🎯 Mark as Complete'}
-        </button>
+          {celebrating && (
+            <span className="complete-burst" aria-hidden="true">
+              {['#e09a3c', '#4dbb8a', '#9a74e8', '#5bc8d4', '#f5b963', '#e05c5c', '#4dbb8a', '#e09a3c', '#5bc8d4', '#9a74e8'].map((color, idx) => (
+                <i
+                  key={idx}
+                  className="complete-spark"
+                  style={{ '--ang': `${idx * 36}deg`, '--spark-color': color }}
+                />
+              ))}
+            </span>
+          )}
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+          {isLessonCompleted && nextLessonItem && (
+            <button
+              type="button"
+              className="next-module-btn"
+              onClick={() => {
+                updateAppState({ activeLessonId: nextLessonItem.id });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              Next: {nextLessonItem.title} →
+            </button>
+          )}
+        </div>
+
+        <div className="lesson-dock-right">
           {leetcodeUrl && (
             <a 
               href={leetcodeUrl} 
