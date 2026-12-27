@@ -75,13 +75,16 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, sentCount: 0, totalUsers: 0, message: `No ${target} users to email.` });
     }
 
+    const gmailUser = process.env.GMAIL_SMTP_USER || process.env.EMAIL_USER || 'noreply.dsaflow@gmail.com';
+    const gmailPass = process.env.GMAIL_APP_PASSWORD || process.env.EMAIL_PASS || '';
+
     let transporter = null;
-    if (process.env.GMAIL_APP_PASSWORD) {
+    if (gmailPass) {
       transporter = nodemailer.createTransport({
         service: 'gmail',
         auth: {
-          user: process.env.GMAIL_SMTP_USER || 'noreply.dsaflow@gmail.com',
-          pass: process.env.GMAIL_APP_PASSWORD,
+          user: gmailUser,
+          pass: gmailPass,
         },
       });
     }
@@ -108,7 +111,7 @@ export default async function handler(req, res) {
           const isQuotaOrDomain = /rate limit|429|verify a domain|testing emails|your own email/i.test(msg);
           if (isQuotaOrDomain && transporter) {
             await transporter.sendMail({
-              from: `"dsaflow.app" <${process.env.GMAIL_SMTP_USER || 'noreply.dsaflow@gmail.com'}>`,
+              from: `"dsaflow.app" <${gmailUser}>`,
               to: user.email,
               subject,
               html,
@@ -147,7 +150,7 @@ export default async function handler(req, res) {
       totalUsers: users.length,
       sentCount: successCount,
       failures,
-      domainError: domainVerificationError && !process.env.GMAIL_APP_PASSWORD ? DOMAIN_ERROR_HINT : null,
+      domainError: domainVerificationError && !gmailPass ? DOMAIN_ERROR_HINT : null,
     });
   } catch (err) {
     console.error('[send-bulk-emails] Error:', err.message);
