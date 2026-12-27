@@ -7,6 +7,7 @@ import {
   otpDocId,
 } from '../../api/_lib/otp.js';
 import {
+  getRazorpayConfig,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '../../api/_lib/payment.js';
@@ -57,5 +58,22 @@ describe('Razorpay HMAC-SHA256 verification', () => {
 
     assert.equal(verifyRazorpayWebhookSignature({ rawBody, signature: sig, secret }), true);
     assert.equal(verifyRazorpayWebhookSignature({ rawBody: rawBody + ' ', signature: sig, secret }), false);
+  });
+
+  it('trims accidental whitespace and surrounding quotes from Razorpay env vars', () => {
+    const prevId = process.env.RAZORPAY_KEY_ID;
+    const prevSecret = process.env.RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_ID = '  "rzp_test_abc123" \n';
+    process.env.RAZORPAY_KEY_SECRET = " 'secret_xyz' ";
+    try {
+      const cfg = getRazorpayConfig();
+      assert.equal(cfg.keyId, 'rzp_test_abc123');
+      assert.equal(cfg.keySecret, 'secret_xyz');
+    } finally {
+      if (prevId === undefined) delete process.env.RAZORPAY_KEY_ID;
+      else process.env.RAZORPAY_KEY_ID = prevId;
+      if (prevSecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+      else process.env.RAZORPAY_KEY_SECRET = prevSecret;
+    }
   });
 });

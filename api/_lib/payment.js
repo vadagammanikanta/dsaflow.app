@@ -2,10 +2,14 @@ import crypto from 'node:crypto';
 import { PLAN_AMOUNT_PAISE, PLAN_CURRENCY } from '../../shared/constants.js';
 import { safeTimingEqual } from './http.js';
 
+function cleanEnv(value) {
+  return String(value || '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
 export function getRazorpayConfig() {
-  const keyId = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || '';
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+  const keyId = cleanEnv(process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID);
+  const keySecret = cleanEnv(process.env.RAZORPAY_KEY_SECRET);
+  const webhookSecret = cleanEnv(process.env.RAZORPAY_WEBHOOK_SECRET);
   return { keyId, keySecret, webhookSecret };
 }
 
