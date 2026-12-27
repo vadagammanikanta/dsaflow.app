@@ -425,7 +425,12 @@ export default function AuthGate() {
                     {authError && <div className="auth-error">{authError}</div>}
                     <label className="landing-terms">
                       <input type="checkbox" required />
-                      <span>I agree to the Terms of Service and Privacy Policy.</span>
+                      <span>
+                        I agree to the{' '}
+                        <a href="/terms" style={{ color: 'var(--accent-brand)' }}>Terms of Service</a>{' '}
+                        and{' '}
+                        <a href="/privacy" style={{ color: 'var(--accent-brand)' }}>Privacy Policy</a>.
+                      </span>
                     </label>
                     <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
                       {authLoading ? 'Sending OTP...' : 'Start 1-Day Free Trial →'}
@@ -569,7 +574,11 @@ export default function AuthGate() {
 
       <footer className="landing-footer">
         <strong>dsaflow.app</strong>
-        <span>42 Modules · 26 Patterns · 209 Problems · 4 Languages · Built for real DSA mastery.</span>
+        <span>
+          42 Modules · 26 Patterns · 209 Problems · 4 Languages ·{' '}
+          <a href="/terms" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Terms</a> ·{' '}
+          <a href="/privacy" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Privacy</a>
+        </span>
       </footer>
     </div>
   );

@@ -11,6 +11,7 @@ import Roadmap from './components/Learning/Roadmap';
 import LearningHub from './components/Learning/LearningHub';
 import AuthGate from './components/Auth/AuthGate';
 import PaywallGate from './components/Auth/PaywallGate';
+import { TermsPage, PrivacyPage } from './components/Support/LegalPages';
 import './index.css';
 import './styles/components.css';
 import './styles/ai.css';
@@ -119,6 +120,9 @@ function AppLayout() {
       window.removeEventListener('dsaflow:open-stuck', onOpenStuck);
     };
   }, []);
+
+  if (location.pathname === '/terms') return <TermsPage />;
+  if (location.pathname === '/privacy') return <PrivacyPage />;
 
   if (loading) {
     return (

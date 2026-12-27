@@ -8,8 +8,8 @@ const fetchCache = new Map();
 const LANGUAGE_REPO_MAP = {
   python: { repo: 'TheAlgorithms/Python', defaultBranch: 'master', ext: 'py', displayName: 'Python' },
   java: { repo: 'TheAlgorithms/Java', defaultBranch: 'master', ext: 'java', displayName: 'Java' },
-  cpp: { repo: 'vineethm1627/SDE_Sheet_Striver', defaultBranch: 'main', ext: 'cpp', displayName: 'C++' },
-  cplusplus: { repo: 'vineethm1627/SDE_Sheet_Striver', defaultBranch: 'main', ext: 'cpp', displayName: 'C++' },
+  cpp: { repo: 'TheAlgorithms/C-Plus-Plus', defaultBranch: 'master', ext: 'cpp', displayName: 'C++' },
+  cplusplus: { repo: 'TheAlgorithms/C-Plus-Plus', defaultBranch: 'master', ext: 'cpp', displayName: 'C++' },
   javascript: { repo: 'TheAlgorithms/JavaScript', defaultBranch: 'master', ext: 'js', displayName: 'JavaScript' },
   js: { repo: 'TheAlgorithms/JavaScript', defaultBranch: 'master', ext: 'js', displayName: 'JavaScript' },
   c: { repo: 'TheAlgorithms/C', defaultBranch: 'master', ext: 'c', displayName: 'C' },
