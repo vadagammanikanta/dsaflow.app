@@ -64,10 +64,17 @@ export function TermsPage({ onBack }) {
         </p>
       </section>
       <section>
-        <h2 style={{ color: 'var(--text-primary)', fontSize: '1.1rem', margin: '0 0 6px' }}>5. Refunds &amp; Contact</h2>
+        <h2 style={{ color: 'var(--text-primary)', fontSize: '1.1rem', margin: '0 0 6px' }}>5. Refunds, Cancellations &amp; Contact</h2>
         <p style={{ margin: 0 }}>
-          For billing issues, technical support, or refund inquiries, contact us at{' '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--accent-brand)' }}>{SUPPORT_EMAIL}</a>.
+          Lifetime Access is a one-time payment with no recurring billing or auto-renewal, so there are no subscriptions to cancel. If you experience a duplicate charge or technical billing failure that prevents access, email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--accent-brand)' }}>{SUPPORT_EMAIL}</a>{' '}
+          within 7 days of purchase with your Razorpay Payment ID for review and resolution.
+        </p>
+      </section>
+      <section>
+        <h2 style={{ color: 'var(--text-primary)', fontSize: '1.1rem', margin: '0 0 6px' }}>6. AI-Generated Draft Problems</h2>
+        <p style={{ margin: 0 }}>
+          Problems imported via external URLs are converted into practice drafts by AI and should be verified against the original linked source before relying on expected outputs.
         </p>
       </section>
     </LegalShell>
