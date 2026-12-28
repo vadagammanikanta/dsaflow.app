@@ -46,9 +46,9 @@ export function TermsPage({ onBack }) {
         </p>
       </section>
       <section>
-        <h2 style={{ color: 'var(--text-primary)', fontSize: '1.1rem', margin: '0 0 6px' }}>2. Accounts, Free Trial &amp; Lifetime Access</h2>
+        <h2 style={{ color: 'var(--text-primary)', fontSize: '1.1rem', margin: '0 0 6px' }}>2. Accounts &amp; Free Open Access</h2>
         <p style={{ margin: 0 }}>
-          New accounts receive a 24-hour free trial. Continued access requires a one-time payment of ₹99 INR (discounted from ₹499 INR during the launch offer), processed and verified server-side through Razorpay. Accounts are personal and may not be shared or resold.
+          dsaflow.app is currently available on a free open-access tier with no subscription or payment required. Any prior verified lifetime payments remain honored on those accounts. Accounts are personal and may not be shared or resold.
         </p>
       </section>
       <section>

@@ -223,8 +223,8 @@ export default function Profile() {
 
           <div className="profile-identity">
             <div className="profile-chip-row">
-              <span className={`profile-status-pill ${isPaid ? 'is-pro' : 'is-trial'}`}>
-                {isPaid ? '● Lifetime Premium Active' : '● Free Trial Account'}
+              <span className={`profile-status-pill ${(isPaid || trial?.isFreeTier) ? 'is-pro' : 'is-trial'}`}>
+                {isPaid ? '● Lifetime Pro' : trial?.isFreeTier ? '● Free Tier · Open Access' : '● Free Trial Account'}
               </span>
               <span className="profile-streak-pill">
                 🔥 {dayStreak}d Streak · {streakTier}
@@ -296,7 +296,7 @@ export default function Profile() {
           <button type="button" className="btn btn-secondary" onClick={() => navigate('/learn')}>
             Continue Learning →
           </button>
-          {!isPaid && (
+          {!isPaid && !trial?.isFreeTier && (
             <button type="button" className="btn profile-upgrade-btn" onClick={handleUpgrade} disabled={upgrading}>
               {upgrading ? 'Opening...' : (
                 <>Upgrade <span className="upgrade-strike">₹499</span> <strong>₹99</strong></>

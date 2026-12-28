@@ -359,8 +359,8 @@ export default function Header() {
               <div className="user-info">
                 <strong>{displayName}</strong>
                 <small>{user?.email || ''}</small>
-                <span className={`user-plan-chip ${isPaid ? 'is-pro' : 'is-trial'}`}>
-                  {isPaid ? '● Lifetime Pro' : '● Free Trial'}
+                <span className={`user-plan-chip ${(isPaid || trial?.isFreeTier) ? 'is-pro' : 'is-trial'}`}>
+                  {isPaid ? '● Lifetime Pro' : trial?.isFreeTier ? '● Free Tier' : '● Free Trial'}
                 </span>
               </div>
             </div>

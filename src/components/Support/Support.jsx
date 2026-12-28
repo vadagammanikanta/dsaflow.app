@@ -6,8 +6,8 @@ const SUPPORT_EMAIL = 'dsaflow@outlook.com';
 
 const FAQ = [
   {
-    q: 'How do I unlock lifetime access?',
-    a: 'Click "Upgrade" from the dashboard and complete the ₹99 payment via Razorpay. Access is activated instantly.'
+    q: 'Is dsaflow.app free to use?',
+    a: 'Yes! All 42 DSA modules, 26 coding patterns, 3D visualizer, Coding Arena, Online IDE, and AI Tutor are currently unlocked on the free open-access tier.'
   },
   {
     q: 'The compiler is not running my code — what do I do?',
@@ -26,8 +26,8 @@ const FAQ = [
     a: 'Python, JavaScript, C++, C, Java, Go, Rust, Ruby, PHP, Swift, Kotlin, C#. All are available in both the Online IDE and Coding Arena.'
   },
   {
-    q: 'Is there a refund policy?',
-    a: 'Since this is a one-time lifetime access fee of ₹99, refunds are evaluated case by case. Contact us at dsaflow@outlook.com within 7 days of payment.'
+    q: 'I already paid earlier — does my account status stay saved?',
+    a: 'Yes! Any previous lifetime payment remains recorded on your account. If you ever need help with an earlier transaction, email us at dsaflow@outlook.com within 7 days of payment.'
   },
   {
     q: 'How do I track my learning progress?',

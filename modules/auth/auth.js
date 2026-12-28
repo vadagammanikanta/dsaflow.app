@@ -17,6 +17,8 @@ const FIREBASE_CONFIG = {
   measurementId: import.meta.env?.VITE_FIREBASE_MEASUREMENT_ID || "G-P0NB6W0PD9",
 };
 
+import { FREE_ACCESS_MODE } from '../../shared/constants.js';
+
 const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000;
 const STORAGE_KEY = 'dsaflow_user_v1';
 const ALLOW_DEMO_AUTH = Boolean(import.meta.env?.DEV) && import.meta.env?.VITE_ALLOW_DEMO_AUTH === 'true';
@@ -235,10 +237,20 @@ export function getTrialInfo(userOverride = null) {
 
   const remaining = expiry - Date.now();
   const isPaid = Boolean(user.isPaid);
+  if (FREE_ACCESS_MODE) {
+    return {
+      isActive: false,
+      remaining: 0,
+      isPaid,
+      isFreeTier: true,
+      hasAccess: true,
+    };
+  }
   return {
     isActive: remaining > 0,
     remaining: Math.max(0, remaining),
     isPaid,
+    isFreeTier: false,
     hasAccess: isPaid || remaining > 0,
   };
 }

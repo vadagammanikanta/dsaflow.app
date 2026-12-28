@@ -209,12 +209,12 @@ export default function AuthGate() {
         <div className="landing-nav-links">
           <a href="#features">Features</a>
           <a href="#how-it-works">How it works</a>
-          <a href="#pricing">Pricing</a>
+          <a href="#pricing">Access</a>
         </div>
         <div className="landing-nav-cta">
           <button type="button" className="btn btn-ghost" onClick={() => scrollToAuth('signin')}>Sign In</button>
           <button type="button" className="btn btn-primary" onClick={() => scrollToAuth('signup')}>
-            Try Free · <span className="upgrade-strike">₹499</span> ₹99
+            Start Free →
           </button>
         </div>
       </nav>
@@ -224,7 +224,7 @@ export default function AuthGate() {
         <div className="landing-hero-copy">
           <div className="landing-pill-row">
             <span className="landing-pill-live">
-              <i /> 80% Launch Discount · <span className="upgrade-strike">₹499</span> <strong>₹99 Lifetime</strong>
+              <i /> <strong>Free Tier Open</strong> · Full Access to All Features
             </span>
             <span className="landing-pill-sub">Don&apos;t just solve. See through it.</span>
           </div>
@@ -244,8 +244,8 @@ export default function AuthGate() {
             <div><strong>209</strong><span>Problems</span></div>
             <div><strong>31</strong><span>4-Step Hints</span></div>
             <div className="is-price">
-              <strong><span className="price-slash">₹499</span> ₹99</strong>
-              <span>80% Off · Lifetime</span>
+              <strong>₹0</strong>
+              <span>Free Tier · Open Access</span>
             </div>
           </div>
 
@@ -291,8 +291,8 @@ export default function AuthGate() {
             <div className="landing-offer-strip">
               <span className="trial-badge-dot" />
               <div>
-                <strong>1-Day Free Trial</strong>
-                <small>Then <span className="price-slash">₹499</span> <b>₹99</b> one-time lifetime (80% OFF)</small>
+                <strong>100% Free Open Access</strong>
+                <small>All 42 modules, 26 patterns, Arena &amp; AI Tutor unlocked at ₹0</small>
               </div>
             </div>
 
@@ -396,7 +396,7 @@ export default function AuthGate() {
                   {authLoading ? 'Signing in...' : 'Sign In to Workspace →'}
                 </button>
                 <p className="auth-form-footer-link">
-                  New to dsaflow.app? <span onClick={() => setAuthTab('signup')}>Start your free trial →</span>
+                  New to dsaflow.app? <span onClick={() => setAuthTab('signup')}>Create your free account →</span>
                 </p>
               </form>
             ) : (
@@ -433,7 +433,7 @@ export default function AuthGate() {
                       </span>
                     </label>
                     <button type="submit" className="btn btn-primary auth-submit-btn" disabled={authLoading}>
-                      {authLoading ? 'Sending OTP...' : 'Start 1-Day Free Trial →'}
+                      {authLoading ? 'Sending OTP...' : 'Create Free Account →'}
                     </button>
                   </>
                 ) : (
@@ -528,44 +528,28 @@ export default function AuthGate() {
           </div>
         </section>
 
-        {/* Transparent Pricing */}
+        {/* Free Open Access */}
         <section className="landing-section" id="pricing">
           <div className="landing-section-head">
-            <span className="proof-eyebrow">SIMPLE, ONE-TIME PRICING</span>
-            <h2>Try everything free first. Upgrade once — no subscriptions.</h2>
+            <span className="proof-eyebrow">FREE OPEN ACCESS</span>
+            <h2>Everything unlocked on the free tier. No paywalls, no credit card.</h2>
           </div>
-          <div className="landing-pricing-grid">
-            <div className="landing-price-card">
-              <span className="landing-price-tag">START HERE</span>
-              <h3>24-Hour Free Trial</h3>
-              <div className="landing-price-num"><strong>₹0</strong><small>full access for 24 hours</small></div>
-              <ul>
-                <li>All 42 DSA modules &amp; 7 quizzes</li>
-                <li>3D Visualizer, Arena &amp; Online IDE</li>
-                <li>31 offline 4-step hints &amp; AI Tutor</li>
-                <li>No card required to start</li>
-              </ul>
-              <button type="button" className="btn btn-secondary" onClick={() => scrollToAuth('signup')}>
-                Start Free Trial →
-              </button>
-            </div>
-
+          <div className="landing-pricing-grid" style={{ gridTemplateColumns: 'minmax(0, 560px)', justifyContent: 'center' }}>
             <div className="landing-price-card is-featured">
-              <span className="landing-price-tag is-amber">80% OFF · LAUNCH DISCOUNT</span>
-              <h3>Lifetime Access</h3>
+              <span className="landing-price-tag is-amber">OPEN FOR EVERYONE</span>
+              <h3>Free Tier · Full Access</h3>
               <div className="landing-price-num">
-                <span className="price-slash-lg">₹499</span>
-                <strong>₹99</strong>
-                <small>one-time payment</small>
+                <strong>₹0</strong>
+                <small>full workspace unlocked</small>
               </div>
               <ul>
-                <li>Everything in the free trial, forever</li>
-                <li>No monthly renewals or hidden upsells</li>
-                <li>Spaced revision, mistake journal &amp; sprint planner</li>
-                <li>Server-verified Razorpay checkout (UPI / Cards / Netbanking)</li>
+                <li>All 42 DSA modules, 7 quizzes &amp; 26 coding patterns</li>
+                <li>3D Memory Visualizer, Coding Arena (C++/Java/Python/JS) &amp; Online IDE</li>
+                <li>31 offline 4-step hints, spaced revision, mistake journal &amp; sprint planner</li>
+                <li>AI Tutor (10 free server messages/day + unlimited with your own Groq key)</li>
               </ul>
               <button type="button" className="btn btn-primary" onClick={() => scrollToAuth('signup')}>
-                Claim ₹99 Lifetime (was ₹499) →
+                Create Free Account →
               </button>
             </div>
           </div>

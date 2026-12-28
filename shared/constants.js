@@ -5,6 +5,7 @@ export const SUPPORT_EMAIL = 'dsaflow@outlook.com';
 export const ADMIN_EMAIL = 'vadagammanikanta2006@gmail.com';
 export const FROM_EMAIL = 'dsaflow.app <noreply@dsaflow.app>';
 
+export const FREE_ACCESS_MODE = true;
 export const PLAN_ID = 'lifetime_premium';
 export const PLAN_AMOUNT_PAISE = 9900; // ₹99 INR
 export const PLAN_CURRENCY = 'INR';
