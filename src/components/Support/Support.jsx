@@ -191,10 +191,18 @@ export default function Support() {
       </div>
 
       {/* Bottom Banner */}
-      <div className="support-banner">
-        <span>💡</span>
+      <div className="support-banner" style={{ flexWrap: 'wrap', justifyContent: 'space-between', gap: '12px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+          <span>👨‍💻</span>
+          <span>
+            Built by <strong>Vadagam Manikanta (Manikanta V S S S)</strong>, Founder &amp; Developer ·{' '}
+            <a href="https://github.com/vadagammanikanta" target="_blank" rel="noopener noreferrer">GitHub</a> ·{' '}
+            <a href="https://github.com/vadagammanikanta/dsaflow.app" target="_blank" rel="noopener noreferrer">Source Repo</a> ·{' '}
+            <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          </span>
+        </span>
         <span>
-          For urgent payment issues, email <a href={`mailto:${SUPPORT_EMAIL}?subject=[URGENT] Payment Issue`}>{SUPPORT_EMAIL}</a> with your Razorpay Payment ID and we'll activate your account manually within 2 hours.
+          Email: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </span>
       </div>
     </div>

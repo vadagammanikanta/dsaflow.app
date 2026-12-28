@@ -559,7 +559,10 @@ export default function AuthGate() {
       <footer className="landing-footer">
         <strong>dsaflow.app</strong>
         <span>
-          42 Modules · 26 Patterns · 209 Problems · 4 Languages ·{' '}
+          Built by <strong>Vadagam Manikanta (Manikanta V S S S)</strong> ·{' '}
+          <a href="https://github.com/vadagammanikanta" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub</a> ·{' '}
+          <a href="https://github.com/vadagammanikanta/dsaflow.app" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Repository</a> ·{' '}
+          <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>LinkedIn</a> ·{' '}
           <a href="/terms" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Terms</a> ·{' '}
           <a href="/privacy" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Privacy</a>
         </span>
