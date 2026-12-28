@@ -12,7 +12,7 @@ A free, open-access **Visual Data Structures & Algorithms** learning workspace b
 [![Access](https://img.shields.io/badge/Tier-Free%20Open%20Access-4dbb8a?style=for-the-badge)](https://www.dsaflow.app)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%E2%80%A2%20Vite%20%E2%80%A2%20Firebase%20%E2%80%A2%20Groq-9a74e8?style=for-the-badge)](#architecture-overview)
 
-[Launch App](https://www.dsaflow.app) · [GitHub Profile](https://github.com/vadagammanikanta) · [LinkedIn](https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/)
+[Launch App](https://www.dsaflow.app) · [GitHub Profile](https://github.com/vadagammanikanta) · [LinkedIn](https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/) · [Instagram](https://www.instagram.com/dsaflow.app/)
 
 </div>
 
@@ -93,6 +93,7 @@ Most learners prepare for DSA the same broken way: bookmark 10 playlists, open 3
 - GitHub: [https://github.com/vadagammanikanta](https://github.com/vadagammanikanta)
 - Repository: [https://github.com/vadagammanikanta/dsaflow.app](https://github.com/vadagammanikanta/dsaflow.app)
 - LinkedIn: [https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/](https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/)
+- Instagram: [https://www.instagram.com/dsaflow.app/](https://www.instagram.com/dsaflow.app/)
 - Support: `dsaflow@outlook.com`
 
 ---

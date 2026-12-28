@@ -114,7 +114,8 @@ export function PrivacyPage({ onBack }) {
           dsaflow.app is founded and developed by <strong>Vadagam Manikanta (Manikanta V S S S)</strong> (
           <a href="https://github.com/vadagammanikanta" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-brand)' }}>GitHub</a> ·{' '}
           <a href="https://github.com/vadagammanikanta/dsaflow.app" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-brand)' }}>Repository</a> ·{' '}
-          <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-brand)' }}>LinkedIn</a>
+          <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-brand)' }}>LinkedIn</a> ·{' '}
+          <a href="https://www.instagram.com/dsaflow.app/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-brand)' }}>Instagram</a>
           ). To request export or deletion of your account and stored data, email{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--accent-brand)' }}>{SUPPORT_EMAIL}</a>.
         </p>

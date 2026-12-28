@@ -198,7 +198,8 @@ export default function Support() {
             Built by <strong>Vadagam Manikanta (Manikanta V S S S)</strong>, Founder &amp; Developer ·{' '}
             <a href="https://github.com/vadagammanikanta" target="_blank" rel="noopener noreferrer">GitHub</a> ·{' '}
             <a href="https://github.com/vadagammanikanta/dsaflow.app" target="_blank" rel="noopener noreferrer">Source Repo</a> ·{' '}
-            <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer">LinkedIn</a> ·{' '}
+            <a href="https://www.instagram.com/dsaflow.app/" target="_blank" rel="noopener noreferrer">Instagram</a>
           </span>
         </span>
         <span>

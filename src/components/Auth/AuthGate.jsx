@@ -563,6 +563,7 @@ export default function AuthGate() {
           <a href="https://github.com/vadagammanikanta" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub</a> ·{' '}
           <a href="https://github.com/vadagammanikanta/dsaflow.app" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Repository</a> ·{' '}
           <a href="https://www.linkedin.com/in/manikanta-v-s-s-s-b7824731b/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>LinkedIn</a> ·{' '}
+          <a href="https://www.instagram.com/dsaflow.app/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Instagram</a> ·{' '}
           <a href="/terms" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Terms</a> ·{' '}
           <a href="/privacy" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Privacy</a>
         </span>
