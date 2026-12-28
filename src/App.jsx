@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense, Component } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -37,6 +37,42 @@ const RevisionJournal = lazy(() => import('./components/Learning/RevisionJournal
 const PredictStepper = lazy(() => import('./components/Visualizer/PredictStepper'));
 const TimedMockRound = lazy(() => import('./components/Learning/TimedMockRound'));
 const Profile = lazy(() => import('./components/Profile/Profile'));
+
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error.' };
+  }
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div style={{ maxWidth: '520px', margin: '64px auto', padding: '28px', borderRadius: '18px', background: 'var(--bg-card)', border: '1px solid var(--border-card)', textAlign: 'center', display: 'grid', gap: '12px' }}>
+        <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--text-primary)' }}>Something interrupted this view</h2>
+        <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          {this.state.message}
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+            Reload App
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              window.location.assign('/');
+            }}
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
 
 const PageLoader = () => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'var(--text-muted)', flexDirection: 'column', gap: '12px' }}>
@@ -143,8 +179,9 @@ function AppLayout() {
         <Header />
         <Navbar />
         <main className={`main-content ${isFlushRoute ? 'main-content--flush' : ''}`} style={{ position: 'relative' }}>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
+          <RouteErrorBoundary>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/roadmap" element={<Roadmap />} />
               <Route path="/learn" element={<LearningHub />} />
@@ -170,6 +207,7 @@ function AppLayout() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          </RouteErrorBoundary>
         </main>
       </div>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />

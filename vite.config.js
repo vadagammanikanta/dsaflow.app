@@ -122,6 +122,20 @@ function localApiPlugin() {
 }
 
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('firebase')) return 'vendor-firebase';
+          if (id.includes('@monaco-editor') || id.includes('monaco-editor')) return 'vendor-monaco';
+          if (id.includes('react-syntax-highlighter') || id.includes('refractor') || id.includes('prismjs')) return 'vendor-syntax';
+          if (id.includes('three')) return 'vendor-three';
+          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     localApiPlugin(),

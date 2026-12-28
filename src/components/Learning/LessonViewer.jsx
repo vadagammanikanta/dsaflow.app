@@ -443,6 +443,7 @@ export default function LessonViewer({ lesson }) {
   const navigate = useNavigate();
   const contentRef = useRef(null);
   const [celebrating, setCelebrating] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const isLessonCompleted = Boolean(lesson && appState.completedLessons.includes(lesson.id));
   const lessonIdx = lesson ? curriculum.findIndex((item) => item.id === lesson.id) : -1;
@@ -708,14 +709,15 @@ export default function LessonViewer({ lesson }) {
                 </span>
                 <button
                   onClick={() => {
-                    navigator.clipboard.writeText(lesson.code[activeInlineLang]);
-                    alert('Code copied to clipboard! 📋');
+                    navigator.clipboard.writeText(lesson.code[activeInlineLang]).catch(() => {});
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 1800);
                   }}
                   style={{
                     background: 'rgba(255, 255, 255, 0.05)',
                     border: '1px solid var(--border-glass)',
                     borderRadius: '4px',
-                    color: 'var(--text-secondary)',
+                    color: copiedCode ? 'var(--accent-emerald)' : 'var(--text-secondary)',
                     padding: '4px 8px',
                     fontSize: '0.75rem',
                     cursor: 'pointer',
@@ -724,7 +726,7 @@ export default function LessonViewer({ lesson }) {
                   onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'}
                   onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'}
                 >
-                  Copy Code
+                  {copiedCode ? '✓ Copied' : 'Copy Code'}
                 </button>
               </div>
               <SyntaxHighlighter 

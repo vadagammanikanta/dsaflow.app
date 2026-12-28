@@ -4,6 +4,7 @@ import ComplexityPlotter, { analyzeCodeComplexityLocally } from '../Visualizer/C
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../services/apiClient.js';
 import { readScopedJson, writeScopedJson, readScopedString, writeScopedString, removeScopedKey, STORAGE_KEYS } from '../../services/storage.js';
+import LangLogo from '../Layout/LangLogo';
 
 
 const defaultVFS = [
@@ -207,9 +208,12 @@ export default function WebIDE() {
     saveVFS(updated);
   };
 
+  const [savedFlash, setSavedFlash] = useState(false);
+
   const handleSave = () => {
-    localStorage.setItem('dsaflow_vfs', JSON.stringify(files));
-    alert('File saved successfully! 💾');
+    writeScopedJson(STORAGE_KEYS.VFS, uid, files);
+    setSavedFlash(true);
+    setTimeout(() => setSavedFlash(false), 1800);
   };
 
   // Listen for Ctrl+S / Cmd+S to trigger save
@@ -232,8 +236,8 @@ export default function WebIDE() {
     setActiveConsoleTab('ide-output');
     setOutput('⏳ Compiling and Running...');
     
-    // Save state
-    localStorage.setItem('dsaflow_vfs', JSON.stringify(files));
+    // Save state scoped to user UID
+    writeScopedJson(STORAGE_KEYS.VFS, uid, files);
 
     // Trigger complexity analysis in the background
     handleAnalyzeComplexity(activeFile.content);
@@ -404,7 +408,9 @@ export default function WebIDE() {
           onClick={() => setActiveFileId(item.id)}
           onDoubleClick={(e) => startRename(e, item)}
         >
-          <span className="ide-tree-icon">📄</span>
+          <span className="ide-tree-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <LangLogo lang={getLanguageFromExtension(item.name)} size={15} />
+          </span>
           {isEditing ? (
             <span className="ide-tree-item editing">
               <input 
@@ -478,18 +484,23 @@ export default function WebIDE() {
         <div className="arena-top-right-pane">
           <div className="editor-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span id="ide-current-filename" style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                {activeFile ? `📄 ${activeFile.name}` : 'No file selected'}
+              <span id="ide-current-filename" style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                {activeFile ? (
+                  <>
+                    <LangLogo lang={getLanguageFromExtension(activeFile.name)} size={16} />
+                    <span>{activeFile.name}</span>
+                  </>
+                ) : 'No file selected'}
               </span>
             </div>
             <div>
               <button 
                 className="btn btn-secondary" 
                 onClick={handleSave} 
-                style={{ padding: '4px 10px', fontSize: '0.8rem', marginRight: '8px' }}
+                style={{ padding: '4px 10px', fontSize: '0.8rem', marginRight: '8px', color: savedFlash ? 'var(--accent-emerald)' : undefined }}
                 disabled={!activeFile}
               >
-                💾 Save
+                {savedFlash ? '✓ Saved' : '💾 Save'}
               </button>
               <button 
                 className="btn btn-secondary" 

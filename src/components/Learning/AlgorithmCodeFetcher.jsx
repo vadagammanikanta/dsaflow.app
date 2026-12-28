@@ -21,6 +21,7 @@ export default function AlgorithmCodeFetcher({ language, githubPath }) {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   // Keeps track of the latest fetch request to handle race conditions
   const latestRequestRef = useRef(null);
@@ -194,14 +195,15 @@ export default function AlgorithmCodeFetcher({ language, githubPath }) {
         </span>
         <button
           onClick={() => {
-            navigator.clipboard.writeText(code);
-            alert('Code copied to clipboard! 📋');
+            navigator.clipboard.writeText(code).catch(() => {});
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
           }}
           style={{
             background: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid rgba(255, 255, 255, 0.1)',
             borderRadius: '4px',
-            color: '#ccc',
+            color: copied ? '#4dbb8a' : '#ccc',
             padding: '4px 8px',
             fontSize: '0.75rem',
             cursor: 'pointer',
@@ -210,7 +212,7 @@ export default function AlgorithmCodeFetcher({ language, githubPath }) {
           onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'}
           onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'}
         >
-          Copy Code
+          {copied ? '✓ Copied' : 'Copy Code'}
         </button>
       </div>
       <SyntaxHighlighter 
