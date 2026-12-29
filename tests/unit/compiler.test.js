@@ -31,9 +31,9 @@ describe('api/_lib/compiler Java assembly', () => {
     assert.ok(assembled.includes('public class prog'), 'Driver public class should be renamed to prog for Wandbox');
   });
 
-  it('compiles all three built-in Java Arena templates with javac', { skip: !isJavacAvailable() }, () => {
+  it('compiles all built-in Java Arena templates with javac', { skip: !isJavacAvailable() }, () => {
     const ids = listServerProblemIds();
-    assert.equal(ids.length, 3);
+    assert.ok(ids.length >= 10);
 
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsaflow-javac-'));
     try {
