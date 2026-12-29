@@ -160,6 +160,15 @@ function AppLayout() {
 
   if (location.pathname === '/terms') return <TermsPage />;
   if (location.pathname === '/privacy') return <PrivacyPage />;
+  if (location.pathname === '/admin-dsa-secret') {
+    return (
+      <RouteErrorBoundary>
+        <Suspense fallback={<PageLoader />}>
+          <AdminDashboard />
+        </Suspense>
+      </RouteErrorBoundary>
+    );
+  }
 
   if (loading) {
     return (
