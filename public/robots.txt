@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://dsaflow.app/sitemap.xml
+Sitemap: https://www.dsaflow.app/sitemap.xml
